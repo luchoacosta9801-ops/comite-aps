@@ -1,6 +1,6 @@
 // Cache para que la app abra sin internet una vez instalada.
-const CACHE = 'comite-aps-v268';
-const ARCHIVOS = ['./','index.html','css/styles.css?v=268','js/datos.js?v=268','js/data.js?v=268','js/store.js?v=268','js/importer.js?v=268','js/app.js?v=268','js/exportar.js?v=268','js/gestion.js?v=268','js/sim-datos.js?v=268','js/simulador.js?v=268','js/portal.js?v=268','js/inge.js?v=268','img/logo-riopaila.png','img/portada.svg','img/icono-192.png','manifest.webmanifest'];
+const CACHE = 'comite-aps-v269';
+const ARCHIVOS = ['./','index.html','css/styles.css?v=269','js/datos.js?v=269','js/data.js?v=269','js/store.js?v=269','js/importer.js?v=269','js/app.js?v=269','js/exportar.js?v=269','js/gestion.js?v=269','js/sim-datos.js?v=269','js/simulador.js?v=269','js/portal.js?v=269','js/inge.js?v=269','img/logo-riopaila.png','img/portada.svg','img/icono-192.png','manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));

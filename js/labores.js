@@ -293,13 +293,22 @@ function renderLabores(){
   const mL = labProm(ord.map(o => ({d:o.dd, c:labCorteRef(o)})));
   const cabDatos = `<th>Suerte</th><th>Hacienda</th><th title="Zona">Z</th><th title="Zona agroecológica">Z. agro</th><th class="n">Área</th><th>Variedad</th><th class="n">Corte</th><th>Cosechada</th><th class="n lab-th2" title="${esc('Días después de cosecha: desde el corte (o la siembra) hasta hoy. ' + labPromT(mL, 'de la lista'))}">Días después<br>de cosecha${mL.p != null ? `<small class="lab-th-prom">prom. ${msN(mL.p, 0)}</small>` : ''}</th>`;
   // Una labor elegida: una fila por suerte con su estado y, en modo editor, las fechas para programar o marcar hecha
+  // Labores previas: con Fertilización elegida, en qué va la roturación (1ra / 2da / única / no se rotura); con 2da, la 1ra
+  const prevCol = LbSel && (LbSel.k === 'fert' || LbSel.k === 'rotur2') ? (LbSel.k === 'fert' ? 'Roturación' : '1ra roturación') : '';
+  const prevTxt = o => { const L = k => LAB_LABORES.find(x => x.k === k), ch = (t, ok, tit) => `<span class="lab-prev ${ok === true ? 'ok' : ok === false ? 'pe' : 'na'}" title="${esc(tit || t)}">${esc(t)}</span>`;
+    const est = k => labEstado(o, L(k)), hecha = s => s.e === 'hecha', un = labUnica(o), i1 = (o.reg.rotur || {}).impl || '';
+    if (LbSel.k === 'rotur2') { const s1 = est('rotur'); return hecha(s1) ? ch('1ra ✓', true, s1.t) : un === 'si' ? ch('Única', null) : ch('1ra pendiente', false, s1.t); }
+    if (un === 'nr') return ch('No se rotura', null, est('rotur').t);
+    if (un === 'si') { const s1 = est('rotur'); return hecha(s1) ? ch(`Única ✓${i1 ? ' · ' + i1 : ''}`, true, s1.t) : ch('Única pendiente', false, s1.t); }
+    const s1 = est('rotur'), s2 = est('rotur2');
+    return `${hecha(s1) ? ch('1ra ✓', true, s1.t) : ch('1ra pendiente', false, s1.t)} ${hecha(s1) ? (hecha(s2) ? ch('2da ✓', true, s2.t) : s2.e === 'noaplica' ? '' : ch('2da pendiente', false, s2.t)) : ''}`; };
   const filaLabor = (o, Lb) => { const s = labEstado(o, Lb), r = o.reg[Lb.k] || {}, k = esc(o.key), cerrada = s.e === 'noaplica' || (s.e === 'hecha' && !r.r);
-    return `${trA(o)}${datos(o)}${Lb.bd ? `<td class="n b">${labPorHacer(s.e) ? msN(labHa(o, Lb), 2) : '<span class="meta">—</span>'}</td>` : ''}<td>${chipHa(o, Lb)}</td>
+    return `${trA(o)}${datos(o)}${Lb.bd ? `<td class="n b">${labPorHacer(s.e) ? msN(labHa(o, Lb), 2) : '<span class="meta">—</span>'}</td>` : ''}${prevCol ? `<td class="lab-prevc">${prevTxt(o)}</td>` : ''}<td>${chipHa(o, Lb)}</td>
       ${ed ? `<td class="lab-hecha">${dosBot(o, Lb, true)}</td>` : ''}${fichaBtn(o)}</tr>`; };
   const tabla = LbSel
-    ? `<table class="sim-t lab-tab"><thead><tr>${cabDatos}${LbSel.bd ? '<th class="n" title="Hectáreas pendientes">Pend. ha</th>' : ''}<th title="Pasa el mouse sobre el estado para ver el detalle">Estado</th>${ed ? '<th title="Marca la labor como programada o realizada (con la fecha de hoy; otras fechas en la ficha 📝)">Marcar</th>' : ''}<th></th></tr></thead>
+    ? `<table class="sim-t lab-tab"><thead><tr>${cabDatos}${LbSel.bd ? '<th class="n" title="Hectáreas pendientes">Pend. ha</th>' : ''}${prevCol ? `<th title="Cómo va la labor anterior en cada suerte">${prevCol}</th>` : ''}<th title="Pasa el mouse sobre el estado para ver el detalle">Estado</th>${ed ? '<th title="Marca la labor como programada o realizada (con la fecha de hoy; otras fechas en la ficha 📝)">Marcar</th>' : ''}<th></th></tr></thead>
       <tbody>${ord.map(o => filaLabor(o, LbSel)).join('') || `<tr><td colspan="16" class="nores">Ninguna suerte con esos filtros.</td></tr>`}</tbody>
-      ${ord.length ? `<tfoot><tr><td colspan="4">Total · ${ord.length} suertes</td><td class="n b">${msN(ha(ord), 2)}</td><td colspan="4"></td>${LbSel.bd ? `<td class="n b">${msN(sum(ord.filter(o => labPorHacer(labEstado(o, LbSel).e)), o => labHa(o, LbSel)), 2)}</td>` : ''}<td colspan="${ed ? 3 : 2}"></td></tr></tfoot>` : ''}</table>`
+      ${ord.length ? `<tfoot><tr><td colspan="4">Total · ${ord.length} suertes</td><td class="n b">${msN(ha(ord), 2)}</td><td colspan="4"></td>${LbSel.bd ? `<td class="n b">${msN(sum(ord.filter(o => labPorHacer(labEstado(o, LbSel).e)), o => labHa(o, LbSel)), 2)}</td>` : ''}<td colspan="${(ed ? 3 : 2) + (prevCol ? 1 : 0)}"></td></tr></tfoot>` : ''}</table>`
     : `<table class="sim-t lab-tab"><thead><tr>${cabDatos}${LAB_COLS.map(Lb => `<th title="${Lb.n}: ${P[Lb.k][0]}–${P[Lb.k][1]} días después del corte">${Lb.ico} ${Lb.c || Lb.n}</th>`).join('')}<th></th></tr></thead>
       <tbody>${ord.map(o => `${trA(o)}${datos(o)}${LAB_COLS.map(Lb => `<td>${chipHa(o, Lb)}</td>`).join('')}${fichaBtn(o)}</tr>`).join('') || `<tr><td colspan="${10 + LAB_LABORES.length}" class="nores">Ninguna suerte con esos filtros.</td></tr>`}</tbody>
       ${ord.length ? `<tfoot><tr><td colspan="4">Total · ${ord.length} suertes</td><td class="n b">${msN(ha(ord), 2)}</td><td colspan="${5 + LAB_LABORES.length}"></td></tr></tfoot>` : ''}</table>`;
@@ -1283,7 +1292,9 @@ function labIndEventos(e){
 // ejecutarla y si fue oportuna o tardía (fin de la ventana de ⚙️ Parámetros). Pendientes: a tiempo o vencidas según los
 // días después de cosecha de hoy. Filtros propios (labE.rp) y descarga a Excel de lo filtrado.
 const LAB_RP_OP = {ok:{hecha:'Oportuna', pend:'A tiempo'}, tarde:{hecha:'Tardía', pend:'Vencida'}, sf:{hecha:'Sin fecha', pend:'—'}};
-const labRpDef = () => ({lab:'', est:'', op:'', hac:'', z:'', desde:'', hasta:''});
+const labRpDef = () => ({lab:'', est:'', op:'', hac:'', z:'', desde:'', hasta:'', txt:''});
+// Labor del filtro: una labor, 'rot' (toda la roturación), 'unica' (roturación de las suertes con única) o 'rotur1' (1ra sin las de única; 'rotur' a secas = toda la 1ra, como en los recuadros)
+const labRpLab = (x, v) => !v || (v === 'rot' ? LAB_ROT.includes(x.L.k) : v === 'unica' ? x.L.k === 'rotur' && labUnica(x.o) === 'si' : v === 'rotur1' ? x.L.k === 'rotur' && labUnica(x.o) !== 'si' : x.L.k === v);
 function labRpFilas(){
   const P = labPar(), out = [];
   labSuertes().forEach(o => LAB_LABORES.forEach(L => { const e = labEstado(o, L).e, r = o.reg[L.k] || {}, fin = P[L.k][1];
@@ -1294,7 +1305,8 @@ function labRpFilas(){
 }
 function labRpFiltradas(F){
   const f = labE.rp;
-  return F.filter(x => (!f.lab || x.L.k === f.lab) && (!f.est || x.est === f.est) && (!f.op || x.op === f.op) && (!f.hac || x.o.x.hac === f.hac) && (!f.z || String(x.o.x.zona) === f.z)
+  const t = norm(f.txt || '');
+  return F.filter(x => labRpLab(x, f.lab) && (!t || norm(`${x.o.x.s} ${x.o.x.hac} ${x.contr || ''} ${x.como || ''} ${x.L.n}`).includes(t)) && (!f.est || x.est === f.est) && (!f.op || x.op === f.op) && (!f.hac || x.o.x.hac === f.hac) && (!f.z || String(x.o.x.zona) === f.z)
     && (!f.desde || (x.est === 'hecha' && x.f >= f.desde)) && (!f.hasta || (x.est === 'hecha' && x.f && x.f <= f.hasta)))
     .sort((a, b) => (labCorteRef(a.o) < LAB_PROM_DESDE) - (labCorteRef(b.o) < LAB_PROM_DESDE) || (b.d ?? -1e9) - (a.d ?? -1e9) || a.o.x.s.localeCompare(b.o.x.s));   // días después de cosecha de mayor a menor; las de corte 2025 al final   // días después de cosecha de mayor a menor
 }
@@ -1323,7 +1335,8 @@ function labRealizado(){
     <div class="ms-cuerpo">
       <div class="rp-tiles">${tiles}</div>
       <div class="rp-fil">
-        <select data-rp-f="lab">${opt('', 'Todas las labores', f.lab)}${LAB_LABORES.map(L => opt(L.k, L.n, f.lab)).join('')}</select>
+        <input type="search" id="rp-txt" class="rp-buscar" placeholder="Buscar suerte, hacienda, contratista, implemento…" value="${esc(f.txt || '')}">
+        <select data-rp-f="lab">${opt('', 'Todas las labores', f.lab)}${opt('rot', '🚜 Roturación (toda)', f.lab)}${opt('rotur1', '1ra roturación', f.lab)}${f.lab === 'rotur' ? opt('rotur', '1ra roturación (con única)', f.lab) : ''}${opt('rotur2', '2da roturación', f.lab)}${opt('unica', 'Única roturación', f.lab)}${opt('fert', '🌱 Fertilización', f.lab)}</select>
         <select data-rp-f="est">${opt('', 'Realizadas y pendientes', f.est)}${opt('hecha', 'Solo realizadas', f.est)}${opt('pend', 'Solo pendientes', f.est)}</select>
         <select data-rp-f="op">${opt('', 'Oportunas y tardías', f.op)}${opt('ok', 'Oportunas / a tiempo', f.op)}${opt('tarde', 'Tardías / vencidas', f.op)}${opt('sf', 'Realizadas sin fecha', f.op)}</select>
         <select data-rp-f="hac">${opt('', 'Todas las haciendas', f.hac)}${hacs.map(h => opt(h, msHacN(h), f.hac)).join('')}</select>
@@ -1363,6 +1376,9 @@ function labRpEventos(e){
     if (t.closest('[data-rp-limpiar]')) { labE.rp = labRpDef(); labRealizado(); return; }
     if (t.closest('[data-rp-excel]')) { labRpExcel(); return; } });
   e.addEventListener('change', ev => { const k = ev.target.dataset.rpF; if (!k) return; labE.rp[k] = ev.target.value; labRealizado(); });
+  let espera = 0;   // buscador: se redibuja al dejar de escribir y vuelve el cursor al campo
+  e.addEventListener('input', ev => { if (ev.target.id !== 'rp-txt') return; labE.rp.txt = ev.target.value; clearTimeout(espera);
+    espera = setTimeout(() => { const pos = ev.target.selectionStart; labRealizado(); const i = document.getElementById('rp-txt'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }, 300); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && e.innerHTML) labRpCerrar(); });
 }
 

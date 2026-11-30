@@ -1709,3 +1709,25 @@ details.lab-prog{border-top:1px solid var(--bdr);padding:8px 12px}
 .ab-k.ab-ok{border-top-color:#15803d}.ab-k.ab-ok b{color:#15803d}
 .ab-t tfoot td{font-weight:800;background:#f8fafc}
 @media (max-width:760px){.ab-res{grid-template-columns:repeat(2,minmax(0,1fr))}.ab-in .ab-grande input{width:140px}}
+/* Control labores (30 nov): más aire en el panel principal */
+#labores .lab-kpis{gap:16px;margin:6px 0 20px}
+#labores .lab-kpis .sim-kpi{padding:16px 18px}
+#lab-tabla{margin-top:6px}
+#lab-tabla .lab-barra{padding:20px 20px 18px;gap:18px 36px}
+#lab-tabla .lab-barra-izq{gap:14px}
+#lab-tabla .lab-pills{gap:8px}
+#lab-tabla .lab-pills button{padding:7px 14px}
+#lab-tabla .lab-filtros{gap:10px 12px;padding:16px 20px;align-items:center}
+#lab-tabla .lab-filtros select,#lab-tabla .lab-filtros input{padding:8px 12px}
+#lab-tabla .lab-filtros .lab-ind-btn,#lab-tabla .lab-filtros .lab-pg-btn{margin-left:2px}
+#lab-tabla .lab-tab td,#lab-tabla .lab-tab th{padding-top:9px;padding-bottom:9px}
+#lab-tabla .lab-tab td.lab-acc-fila{padding-top:6px;padding-bottom:6px}
+/* Columna «Roturación» / «1ra roturación» (labor anterior) */
+.lab-prevc{white-space:nowrap}
+.lab-prev{display:inline-block;padding:2px 8px;margin:1px 2px 1px 0;border-radius:999px;font-size:11.5px;font-weight:700}
+.lab-prev.ok{background:#dcfce7;color:#15803d}
+.lab-prev.pe{background:#fee2e2;color:#b91c1c}
+.lab-prev.na{background:#f1f5f9;color:#475569}
+/* Realizado y pendiente: buscador y más espacio entre filtros */
+.rp-fil{gap:10px!important}
+.rp-buscar{font:inherit;font-size:13px;padding:8px 12px;border:1px solid var(--bdr);border-radius:10px;min-width:240px;flex:1 1 240px}
