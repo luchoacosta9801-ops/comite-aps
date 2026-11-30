@@ -1717,7 +1717,10 @@ details.lab-prog{border-top:1px solid var(--bdr);padding:8px 12px}
 #lab-tabla .lab-barra-izq{gap:14px}
 #lab-tabla .lab-pills{gap:8px}
 #lab-tabla .lab-pills button{padding:7px 14px}
-#lab-tabla .lab-filtros{gap:10px 12px;padding:16px 20px;align-items:center}
+#lab-tabla .lab-filtros{gap:14px 12px;padding:30px 20px 26px;align-items:center}
+#lab-tabla .lab-barra{padding-bottom:26px}
+#lab-tabla .lab-prog{padding:14px 20px;margin-bottom:14px}
+#lab-tabla .sim-tw{margin-top:8px}
 #lab-tabla .lab-filtros select,#lab-tabla .lab-filtros input{padding:8px 12px}
 #lab-tabla .lab-filtros .lab-ind-btn,#lab-tabla .lab-filtros .lab-pg-btn{margin-left:2px}
 #lab-tabla .lab-tab td,#lab-tabla .lab-tab th{padding-top:9px;padding-bottom:9px}
