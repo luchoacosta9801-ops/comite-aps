@@ -113,7 +113,10 @@ function save(){
 // ── Publicación (solo desde este PC con servidor.ps1) ──
 // Datos comparables, sin las marcas de tiempo
 function contenidoDatos(d){ const c = clone(d); delete c.meta.actualizado; delete c.meta.corte; return JSON.stringify(c); }
-function hayCambiosSinPublicar(){ return contenidoDatos(DB) !== contenidoDatos(SEED); }
+// En línea (sesión que publica con el publicador) los usuarios y meta no se pueden publicar: no cuentan como pendientes
+function hayCambiosSinPublicar(){
+  if (typeof accLinea === 'function' && accLinea()) { const sin = d => { const c = clone(d); delete c.usuarios; delete c.meta; return JSON.stringify(c); }; return sin(DB) !== sin(SEED); }
+  return contenidoDatos(DB) !== contenidoDatos(SEED); }
 
 // Texto de js/datos.js: un registro por línea para que los cambios se lean fácil en git
 function datosJS(d){

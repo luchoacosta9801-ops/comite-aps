@@ -1742,3 +1742,4 @@ details.lab-prog{border-top:1px solid var(--bdr);padding:8px 12px}
 .fchip.ms-edad.on{border-color:var(--accent,#0f766e)}
 .rp-abrir{margin-left:6px;padding:2px 9px;border:1px dashed var(--bdr2);border-radius:12px;background:var(--card);font-size:10.5px;font-weight:600;color:var(--text);cursor:pointer;white-space:nowrap}
 .rp-abrir:hover{border-color:#0f766e;color:#0f766e;background:#ecfdf5}
+.acc-aviso-pc{background:#fff7ed;border-color:#fdba74;color:#7c2d12;margin-bottom:10px}

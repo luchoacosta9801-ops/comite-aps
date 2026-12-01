@@ -250,6 +250,7 @@ function renderUsuarios(){
     <div class="mod-top"><div><div class="sim-tit">🔐 Usuarios y accesos</div>
       <div class="sim-subt">${pub.length ? `La página pide usuario y contraseña (${pub.length} usuarios publicados).` : 'Aún no hay usuarios publicados: la página está abierta para todos. Al publicar el primer usuario empieza a pedir clave.'}</div></div>
       <label class="mbtn mbtn-ghost pt-file" title="Archivo .json que te mandó un usuario con el botón 📤 Enviar cambios">📥 Recibir cambios de un usuario<input type="file" id="acc-recibir" accept=".json,application/json" hidden></label></div>
+    ${accLinea() ? `<div class="acc-aviso acc-aviso-pc">🖥️ <b>Los usuarios se publican solo desde el PC del administrador</b> (http://localhost:8080 con el servidor prendido). Lo que crees o cambies aquí queda solo en este navegador: para que valga, hazlo en el PC y dale 🚀 Publicar allá.</div>` : ''}
     <div class="acc-aviso">ℹ️ Es una <b>puerta de entrada</b>: evita que cualquiera con el enlace vea la página, pero los datos siguen en el repositorio público de GitHub. Las contraseñas no se guardan, solo una huella cifrada. Después de crear, cambiar o quitar usuarios, dale <b>🚀 Publicar</b>.<br>
       <b>Perfiles:</b> 👁 Ver = solo mirar · 🧩 Editor por panel = edita solo los paneles marcados · ✏️ Editor = edita todo. Con <b>Paneles que puede ver</b> limitas a qué partes entra (por ejemplo, alguien externo solo al Maestro de suertes): no ve la portada, el buscador general ni el Inge Virtual. Solo este PC publica: quien edita desde otro equipo usa <b>📤 Enviar cambios</b> y tú los recibes aquí con <b>📥 Recibir cambios</b>.</div>
     <div class="sim-card abierta"><div class="sim-card-h" style="cursor:default"><b>Nuevo usuario</b></div>
@@ -270,7 +271,7 @@ function renderUsuarios(){
         <td><select data-acc-rol="${esc(x.u)}">${accRolOpts(x.rol)}</select>${x.rol === 'panel' ? accPanelesHTML(x, `data-acc-pan="${esc(x.u)}"`) : ''}</td>
         <td><details class="acc-ver"><summary>${esc(accVerTxt(x))}</summary>${accVerHTML(x, `data-acc-ver="${esc(x.u)}"`)}</details></td>
         <td><input type="date" data-acc-hasta="${esc(x.u)}" value="${esc(x.hasta || '')}">${x.hasta && !accVigente(x) ? '<br><b style="color:#b91c1c">⛔ vencido</b>' : ''}</td>
-        <td>${pubK.has(clave(x)) ? '<span class="meta">publicado</span>' : '<b style="color:#b45309">sin publicar</b>'}</td>
+        <td>${pubK.has(clave(x)) ? '<span class="meta">publicado</span>' : (accLinea() ? '<b style="color:#b45309" title="Los usuarios se publican solo desde el PC del administrador (localhost:8080)">sin publicar · solo desde el PC</b>' : '<b style="color:#b45309">sin publicar</b>')}</td>
         <td style="white-space:nowrap"><button type="button" class="plegar-todo" data-acc-clave="${esc(x.u)}" title="Poner una contraseña nueva">🔑 Nueva clave</button> <button type="button" class="plegar-todo" data-acc-borrar="${esc(x.u)}" title="Quitar el acceso">🗑</button></td></tr>`).join('') || '<tr><td colspan="7" class="nores">Aún no hay usuarios.</td></tr>'}</tbody></table></div></div>`;
 }
 const accClaveAzar = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(10))].map(b => a[b % a.length]).join(''); };

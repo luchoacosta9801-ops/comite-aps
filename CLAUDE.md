@@ -150,3 +150,4 @@ eddidrica.shp, NOM1_DRENA); rios = reddidrica, canales = «canales de riego y dr
 - Maestro filtro de edad (1 dic 2026): msE.edMin / msE.edMax (meses, inputs #ms-edmin / #ms-edmax en chip .ms-edad); msEdadOk en msFiltradas (sin edad no pasa si hay filtro).
 - Aviso «hay cambios sin publicar» (1 dic 2026): con sesión en línea (acc-enviar) se quita si accPendientes(s) está vacío (diferencias solo en usuarios/meta u otros paneles no se pueden publicar desde allí).
 - Reabrir desde Realizado y pendiente (1 dic 2026): botón .rp-abrir data-rp-abrir=key (solo MODO_EDICION) → confirm + modCambio(labCerrarSet(key,'abrir')).
+- Usuarios en línea (1 dic 2026): con accLinea() hayCambiosSinPublicar ignora usuarios y meta (el publicador no los sube); Usuarios y accesos muestra .acc-aviso-pc «se publican solo desde el PC» y «sin publicar · solo desde el PC».
