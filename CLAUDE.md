@@ -149,3 +149,4 @@ eddidrica.shp, NOM1_DRENA); rios = reddidrica, canales = «canales de riego y dr
 - 24 nov 2026 · Las suertes con corte 2025 (labCorteRef < LAB_PROM_DESDE) van al final en los órdenes por días de lucro y se pintan azul pastel (tr.lab-vieja), en la tabla del control y en Realizado y pendiente.
 - Maestro filtro de edad (1 dic 2026): msE.edMin / msE.edMax (meses, inputs #ms-edmin / #ms-edmax en chip .ms-edad); msEdadOk en msFiltradas (sin edad no pasa si hay filtro).
 - Aviso «hay cambios sin publicar» (1 dic 2026): con sesión en línea (acc-enviar) se quita si accPendientes(s) está vacío (diferencias solo en usuarios/meta u otros paneles no se pueden publicar desde allí).
+- Reabrir desde Realizado y pendiente (1 dic 2026): botón .rp-abrir data-rp-abrir=key (solo MODO_EDICION) → confirm + modCambio(labCerrarSet(key,'abrir')).

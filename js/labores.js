@@ -1325,7 +1325,7 @@ function labRealizado(){
       <div class="rp-g"><span class="rp-gl">Pendientes</span>${b('pend', 'ok', 'a tiempo', Pn.filter(x => x.op === 'ok'), 'at')}${b('pend', 'tarde', 'vencidas', Pn.filter(x => x.op === 'tarde'), 've')}</div></div>`; }).join('');
   const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel === v ? 'selected' : ''}>${esc(t)}</option>`;
   const hacs = [...new Set(F.map(x => x.o.x.hac).filter(Boolean))].sort();
-  const fila = x => `<tr${labCorteRef(x.o) < LAB_PROM_DESDE ? ' class="lab-vieja" title="Fecha de corte de 2025 (en el maestro): no cuenta en el promedio"' : ''}><td class="b">${esc(x.o.x.s)}${x.o.cierre ? ' <span title="Suerte cerrada">🔒</span>' : ''}</td><td>${esc(msHacN(x.o.x.hac))}</td><td>${esc(x.o.x.zona ?? '')}</td>
+  const fila = x => `<tr${labCorteRef(x.o) < LAB_PROM_DESDE ? ' class="lab-vieja" title="Fecha de corte de 2025 (en el maestro): no cuenta en el promedio"' : ''}><td class="b">${esc(x.o.x.s)}${x.o.cierre ? (MODO_EDICION ? ` <button type="button" class="rp-abrir" data-rp-abrir="${esc(x.o.key)}" title="${esc(x.o.cierre.t)} · tocar para reabrir la suerte (vuelve a sumar en proceso)">🔒 Reabrir</button>` : ` <span title="${esc(x.o.cierre.t)}">🔒</span>`) : ''}</td><td>${esc(msHacN(x.o.x.hac))}</td><td>${esc(x.o.x.zona ?? '')}</td>
     <td><span class="rp-lab" style="--c:${x.L.col}">${x.L.ico} ${esc(x.L.c)}</span></td><td>${x.est === 'hecha' ? '<span class="rp-e ok">Realizada</span>' : '<span class="rp-e pe">Pendiente</span>'}</td>
     <td>${labF(x.o.x.ultCorte)}</td><td>${x.est === 'hecha' ? labF(x.f) : x.f ? `<span class="meta">prog.</span> ${labF(x.f)}` : '—'}</td><td class="n">${x.d ?? '—'}</td>
     <td><span class="rp-op ${x.op}" title="Ventana hasta el día ${x.fin}">${LAB_RP_OP[x.op][x.est]}</span></td><td>${esc(x.suelo)}</td><td>${esc(x.contr)}</td><td>${esc(x.como)}</td><td class="n">${msN(x.ha, 2)}${x.parcial ? ' <small class="meta">parcial</small>' : ''}</td></tr>`;
@@ -1374,7 +1374,11 @@ function labRpEventos(e){
     const b = t.closest('[data-rp-set]');
     if (b) { const [lab, est, op] = b.dataset.rpSet.split('|'), f = labE.rp; if (f.lab === lab && f.est === est && f.op === op) Object.assign(f, {lab:'', est:'', op:''}); else Object.assign(f, {lab, est, op}); labRealizado(); return; }
     if (t.closest('[data-rp-limpiar]')) { labE.rp = labRpDef(); labRealizado(); return; }
-    if (t.closest('[data-rp-excel]')) { labRpExcel(); return; } });
+    if (t.closest('[data-rp-excel]')) { labRpExcel(); return; }
+    const ab = t.closest('[data-rp-abrir]');
+    if (ab && MODO_EDICION) { const key = ab.dataset.rpAbrir, s = key.split('|')[0];
+      if (!confirm(`¿Reabrir la suerte ${s}? Vuelve a quedar en proceso (suma en el área en proceso) y se le pueden marcar o corregir labores.`)) return;
+      modCambio(() => labCerrarSet(key, 'abrir')); toast(`🔓 Suerte ${s} reabierta · recuerda 🚀 Publicar`); labRealizado(); } });
   e.addEventListener('change', ev => { const k = ev.target.dataset.rpF; if (!k) return; labE.rp[k] = ev.target.value; labRealizado(); });
   let espera = 0;   // buscador: se redibuja al dejar de escribir y vuelve el cursor al campo
   e.addEventListener('input', ev => { if (ev.target.id !== 'rp-txt') return; labE.rp.txt = ev.target.value; clearTimeout(espera);

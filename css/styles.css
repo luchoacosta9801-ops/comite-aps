@@ -1740,3 +1740,5 @@ details.lab-prog{border-top:1px solid var(--bdr);padding:8px 12px}
 .fchip.ms-edad input{width:62px;height:24px;border:1px solid var(--bdr);border-radius:12px;background:var(--card);padding:0 8px;font-size:10.5px;color:var(--text)}
 .fchip.ms-edad i{font-style:normal;font-size:10px;color:var(--muted)}
 .fchip.ms-edad.on{border-color:var(--accent,#0f766e)}
+.rp-abrir{margin-left:6px;padding:2px 9px;border:1px dashed var(--bdr2);border-radius:12px;background:var(--card);font-size:10.5px;font-weight:600;color:var(--text);cursor:pointer;white-space:nowrap}
+.rp-abrir:hover{border-color:#0f766e;color:#0f766e;background:#ecfdf5}
