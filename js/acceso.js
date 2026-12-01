@@ -207,6 +207,8 @@ function confirmarPublicarLinea(){
     if (ref) ref.insertAdjacentElement('afterend', b);
     const base = renderEstadoEdicion;
     renderEstadoEdicion = function(){ base(); const n = accPendientes(s).length; b.hidden = !n; b.textContent = `${txt}${n ? ' ●' : ''}`;
+      // el aviso «hay cambios sin publicar» solo si hay algo que este usuario pueda publicar (no avisa por usuarios/meta u otros paneles)
+      if (!n) { const av = q('nota-act') && q('nota-act').querySelector('span'); if (av) av.previousSibling && av.previousSibling.nodeType === 3 && av.previousSibling.textContent.endsWith(' · ') ? (av.previousSibling.textContent = av.previousSibling.textContent.slice(0, -3), av.remove()) : av.remove(); }
       const p = q('btn-publicar'); if (linea && p) p.hidden = true; };   // en línea publica este botón (solo sus paneles)
     renderEstadoEdicion();
   }
