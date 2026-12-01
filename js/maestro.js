@@ -7,7 +7,7 @@
 const MS_COLS = ['s', 'emp', 'zona', 'hac', 'uso', 'estado', 'variedad', 'area', 'siembra', 'ultCorte', 'nCorte', 'ciclo', 'edad', 'edadStd',
   'proxPpto', 'proxEst', 'tchPpto', 'tchAforo', 'tonPpto', 'tonEst', 'tipoFinca', 'zonaAgro', 'lucro', 'rangoEdad', 'sector', 'quema'];
 const MS_PAL = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#dc2626', '#16a34a', '#db2777', '#0891b2', '#65a30d', '#9333ea', '#ea580c', '#475569'];
-const msE = {emp:'RIOP', zona:'', hac:'', uso:'', estado:'', variedad:'', txt:'', color:'variedad', orden:'s', asc:true, mas:false, ficha:null, med:{modo:null, figs:[], cur:null},
+const msE = {emp:'RIOP', zona:'', hac:'', uso:'', estado:'', variedad:'', edMin:'', edMax:'', txt:'', color:'variedad', orden:'s', asc:true, mas:false, ficha:null, med:{modo:null, figs:[], cur:null},
   capas:{red:true, agua:true, canales:true, drensec:true, vias:true, surcos:true},
   gps:{on:false, id:null, pos:null, acc:null, centrado:false, seguir:false},
   fondo:(() => { try { return localStorage.getItem('comite-aps:ms-fondo') || 'sat'; } catch (e) { return 'sat'; } })(), full:false};
@@ -102,10 +102,12 @@ const msF = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); retur
 const msN = (n, d = 0) => n == null ? '—' : (+n).toLocaleString('es-CO', {minimumFractionDigits:d, maximumFractionDigits:d});
 const msHacN = h => String(h || '').trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 const msProx = x => x.proxEst || x.proxPpto || '';
+// Filtro de edad (meses): msE.edMin / msE.edMax; sin edad no pasa si hay filtro
+const msEdadOk = x => { const a = msE.edMin === '' ? null : +msE.edMin, b = msE.edMax === '' ? null : +msE.edMax; if (a == null && b == null) return true; if (x.edad == null) return false; return (a == null || x.edad >= a) && (b == null || x.edad <= b); };
 function msFiltradas(){
   const t = norm(msE.txt);
   return msFilas().filter(x => (!msE.emp || x.emp === msE.emp) && (!msE.zona || String(x.zona) === msE.zona) && (!msE.hac || x.hac === msE.hac) && (!msE.uso || x.uso === msE.uso)
-    && (!msE.estado || x.estado === msE.estado) && (!msE.variedad || x.variedad === msE.variedad) && (!t || norm(`${x.s} ${x.hac} ${x.variedad}`).includes(t)));
+    && (!msE.estado || x.estado === msE.estado) && (!msE.variedad || x.variedad === msE.variedad) && msEdadOk(x) && (!t || norm(`${x.s} ${x.hac} ${x.variedad}`).includes(t)));
 }
 const msCuenta = (L, k) => { const o = {}; L.forEach(x => { const v = x[k] == null || x[k] === '' ? '—' : x[k]; o[v] = (o[v] || 0) + (x.area || 0); }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
 // Categoría y color de cada suerte según lo que se quiera ver en el mapa
@@ -150,8 +152,9 @@ function renderMaestro(){
         ${sel('ms-uso', msE.uso, ops('uso', baseEmp), 'Uso')}
         ${sel('ms-estado', msE.estado, ops('estado', baseEmp), 'Estado')}
         ${sel('ms-variedad', msE.variedad, ops('variedad', baseEmp), 'Variedad')}
+        <label class="fchip ms-edad ${msE.edMin !== '' || msE.edMax !== '' ? 'on' : ''}" title="Edad de la caña en meses (hoy)"><span>Edad (m)</span><input id="ms-edmin" type="number" min="0" step="0.5" inputmode="decimal" placeholder="desde" value="${esc(msE.edMin)}"><i>a</i><input id="ms-edmax" type="number" min="0" step="0.5" inputmode="decimal" placeholder="hasta" value="${esc(msE.edMax)}"></label>
         <input id="ms-txt" class="pr-buscar" placeholder="Buscar suerte, hacienda o variedad…" value="${esc(msE.txt)}">
-        ${msE.zona || msE.hac || msE.uso || msE.estado || msE.variedad || msE.txt ? '<button type="button" class="plegar-todo" data-ms-limpiar>✕ Quitar filtros</button>' : ''}
+        ${msE.zona || msE.hac || msE.uso || msE.estado || msE.variedad || msE.edMin !== '' || msE.edMax !== '' || msE.txt ? '<button type="button" class="plegar-todo" data-ms-limpiar>✕ Quitar filtros</button>' : ''}
       </div></div>
     <div class="sim-kpis ms-kpis">
       <div class="sim-kpi"><div class="l">Suertes</div><div class="v">${msN(L.length)}</div><div class="s">${new Set(L.map(x => x.hac)).size} haciendas</div></div>
@@ -628,7 +631,7 @@ q('maestro').addEventListener('click', e => {
   const em = t.closest('[data-ms-emp]'); if (em) { msE.emp = em.dataset.msEmp; msE.zona = msE.hac = msE.uso = msE.estado = msE.variedad = ''; renderMaestro(); return; }
   const co = t.closest('[data-ms-color]'); if (co) { msE.color = co.dataset.msColor; renderMaestro(); return; }
   const or = t.closest('[data-ms-orden]'); if (or) { const k = or.dataset.msOrden; msE.asc = msE.orden === k ? !msE.asc : true; msE.orden = k; renderMaestro(); return; }
-  if (t.closest('[data-ms-limpiar]')) { msE.zona = msE.hac = msE.uso = msE.estado = msE.variedad = msE.txt = ''; renderMaestro(); return; }
+  if (t.closest('[data-ms-limpiar]')) { msE.zona = msE.hac = msE.uso = msE.estado = msE.variedad = msE.txt = msE.edMin = msE.edMax = ''; renderMaestro(); return; }
   if (t.closest('[data-ms-mas]')) { msE.mas = true; renderMaestro(); return; }
   const zb = t.closest('[data-ms-zoom]'); if (zb) { msE.zoom && msE.zoom(+zb.dataset.msZoom); return; }
   const gb = t.closest('[data-ms-girar]'); if (gb) { msE.girar && msE.girar(+gb.dataset.msGirar, true); return; }
@@ -650,6 +653,7 @@ q('maestro').addEventListener('change', e => {
   if (t.id === 'ms-archivo') { msCargarArchivo(t.files[0]); t.value = ''; return; }
   const k = {'ms-zona':'zona', 'ms-hac':'hac', 'ms-uso':'uso', 'ms-estado':'estado', 'ms-variedad':'variedad'}[t.id];
   if (k) { msE[k] = t.value; renderMaestro(); }
+  if (t.id === 'ms-edmin' || t.id === 'ms-edmax') { msE[t.id === 'ms-edmin' ? 'edMin' : 'edMax'] = t.value.trim().replace(',', '.'); renderMaestro(); }
 });
 let msEspera = 0;
 q('maestro').addEventListener('input', e => { if (e.target.id === 'ms-txt') { msE.txt = e.target.value; clearTimeout(msEspera); msEspera = setTimeout(() => redibujarConservando('ms-txt', renderMaestro), 250); } });

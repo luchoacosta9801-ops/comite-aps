@@ -1734,3 +1734,9 @@ details.lab-prog{border-top:1px solid var(--bdr);padding:8px 12px}
 /* Realizado y pendiente: buscador y más espacio entre filtros */
 .rp-fil{gap:10px!important}
 .rp-buscar{font:inherit;font-size:13px;padding:8px 12px;border:1px solid var(--bdr);border-radius:10px;min-width:240px;flex:1 1 240px}
+
+/* Maestro: filtro de edad */
+.fchip.ms-edad{padding-right:8px;gap:4px;cursor:default}
+.fchip.ms-edad input{width:62px;height:24px;border:1px solid var(--bdr);border-radius:12px;background:var(--card);padding:0 8px;font-size:10.5px;color:var(--text)}
+.fchip.ms-edad i{font-style:normal;font-size:10px;color:var(--muted)}
+.fchip.ms-edad.on{border-color:var(--accent,#0f766e)}
