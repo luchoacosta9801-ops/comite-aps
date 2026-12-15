@@ -42,7 +42,7 @@ const LAB_EST = {
   sindato:    {n:'Sin dato',   col:'#6b7280', bg:'#f3f4f6'},
   noaplica:   {n:'No aplica',  col:'#94a3b8', bg:'#f8fafc'},
 };
-const labE = {zona:'', hac:'', txt:'', labor:'', estado:'', orden:'corte', progFecha:'', fuente:'', ficha:null, sucio:false};
+const labE = {desp:'', zona:'', hac:'', txt:'', labor:'', estado:'', orden:'corte', progFecha:'', fuente:'', ficha:null, sucio:false};
 const LAB_IMPL = ['Convencional', 'Subesca', 'Triple'];   // implementos de roturación (1ra, 2da y programación; «Otro…» para escribir)
 const LAB_IMPL_UNICA = ['Subesca', 'Triple'];              // la roturación única es con subesca o triple
 // Área realizada de una labor: total = área del maestro; parcial = la escrita en la ficha, o la «parcial (ha)» del Excel
@@ -282,13 +282,16 @@ const LAB_SEL_EXTRA = {rot:{n:'Roturación', ico:'🚜', col:'#1e40af'}, unica:{
 const labSelLb = (v = labE.labor) => LAB_LABORES.find(L => L.k === (v === 'unica' ? 'rotur' : v)) || null;   // labor concreta (null en «Todas» y «Roturación»)
 const labSelPasa = (o, v = labE.labor) => v === 'unica' ? labUnica(o) === 'si' : v === 'rotur' ? labUnica(o) !== 'si' : true;
 const labSelLabs = (v = labE.labor) => v === 'rot' ? LAB_LABORES.filter(L => LAB_ROT.includes(L.k)) : LAB_LABORES;
+// 🍂 Despaje: cada suerte en proceso se marca despajada o no (reg[key].desp = {s:'si', f}); filtro labE.desp ('si' / 'no')
+const labDespajada = o => ((o.reg.desp || {}).s === 'si');
+const labDespPasa = o => !labE.desp || (labE.desp === 'si' ? labDespajada(o) : !labDespajada(o));
 function labFiltradas(T){
   const t = norm(labE.txt), Lb = labSelLb(), est = labE.estado, cer = est === 'cerrada';
   if (est === 'quitada') return T.filter(o => (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && (!t || norm(`${o.x.s} ${o.x.hac}`).includes(t)));
   // Filtro de implemento (labE.impl): solo cuenta en roturación; con una labor elegida mira esa, con todas basta una
   // roturación que cumpla a la vez el estado y el implemento (ej. «Pendientes» + «Subesca» = lo que falta por subesca)
   const im = labE.impl && (!Lb || LAB_ROT.includes(Lb.k)) ? labE.impl : '';
-  return T.filter(o => (cer ? !!o.cierre : !o.cierre) && labSelPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && (!labE.fuente || o.fuente === labE.fuente)
+  return T.filter(o => (cer ? !!o.cierre : !o.cierre) && labSelPasa(o) && labDespPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && (!labE.fuente || o.fuente === labE.fuente)
     && (!t || norm(`${o.x.s} ${o.x.hac} ${o.x.variedad || ''} ${o.x.zonaAgro || ''}`).includes(t))
     && (() => {
       if (im) { const ok = L => labImplCumple(o, L, im) && (!est || cer || labCumple(labEstado(o, L).e, est, o));
@@ -298,8 +301,18 @@ function labFiltradas(T){
       const E = labSelLabs().map(L => labEstado(o, L).e); return est === 'hecha' ? E.every(e => labCumple(e, est, o)) : E.some(e => labCumple(e, est, o)); })());
 }
 
+// La tabla se desplaza por dentro (.sim-tw): al redibujar (marcar, cerrar la ficha…) se vuelve al mismo punto; solo
+// se sube al principio si cambian los filtros
+let labScrollSig = '';
 function renderLabores(){
   const cont = q('labores'); if (!cont) return;
+  const tw0 = cont.querySelector('#lab-tabla .sim-tw'), sc0 = tw0 ? [tw0.scrollTop, tw0.scrollLeft] : null, wy0 = window.scrollY;
+  const sig = JSON.stringify([labE.zona, labE.hac, labE.txt, labE.labor, labE.estado, labE.orden, labE.fuente, labE.impl, labE.desp]), mismo = sig === labScrollSig; labScrollSig = sig;
+  labRenderTabla(cont);
+  const tw1 = cont.querySelector('#lab-tabla .sim-tw'); if (tw1 && sc0 && mismo) { tw1.scrollTop = sc0[0]; tw1.scrollLeft = sc0[1]; }
+  if (mismo && Math.abs(window.scrollY - wy0) > 2) window.scrollTo(0, wy0);
+}
+function labRenderTabla(cont){
   const B = labReporte(), ed = MODO_EDICION;
   if (typeof maestroSuertes !== 'function' || (!maestroSuertes() && !B)) { cont.innerHTML = `<div class="nores">Carga el reporte de labores pendientes de levante o el 📚 Maestro de suertes.${ed ? labCargaHTML() : ''}</div>`; return; }
   // «🚫 Quitadas»: la tabla muestra las quitadas del control (no entran en T: ni conteos ni indicadores)
@@ -357,11 +370,13 @@ function renderLabores(){
     if (o.quitada) return `<td class="lab-acc-fila"><small class="lab-t" title="Quitada del control el ${labF(o.quitada.f)}">🚫 ${esc(o.quitada.m || 'Quitada')} · ${labF(o.quitada.f)}</small>${ed ? `<button type="button" class="lab-cz" data-lab-devolver="${esc(o.key)}" title="Vuelve al control de labores (con lo que tenía anotado)">↩ Devolver</button>` : ''}</td>`;
     const qt = ed ? `<button type="button" class="lab-qt" data-lab-quitar="${esc(o.key)}" title="Quitar del control: no se le van a hacer labores (no cuenta en pendientes, cerradas ni indicadores; se puede devolver)">🚫</button>` : '';
     return `<td class="lab-acc-fila">${cz}${qt}<button type="button" class="plegar-todo lab-fbtn" data-lab-ficha="${esc(o.key)}" title="Ficha de labores: roturación y fertilización (con quién, implemento, producto)">📝</button>${ed ? `<button type="button" class="lab-env${yaEn ? ' ya' : ''}" data-lab-env="${esc(o.key)}" title="${yaEn ? `Ya está en la programación de la semana del ${labF(semPg)} (tócalo para enviar otra labor)` : `Enviar a la programación de la semana del ${labF(semPg)}`}">${yaEn ? '✓ Enviada' : '📤 Enviar'}</button>` : ''}</td>`; };
+  const despCel = o => { const si = labDespajada(o), f = (o.reg.desp || {}).f;
+    return `<td class="lab-despc">${ed && !o.quitada ? `<button type="button" class="lab-desp ${si ? 'on' : ''}" data-lab-desp="${esc(o.key)}" title="${si ? `Despajada${f ? ' (marcada el ' + labF(f) + ')' : ''} · tocar para quitar` : 'Sin despajar · tocar para marcar despajada'}">${si ? '🍂 Despajada' : 'Sin despajar'}</button>` : si ? `<span class="lab-desp on" title="Despajada${f ? ' · ' + labF(f) : ''}">🍂 Despajada</span>` : '<span class="lab-desp">Sin despajar</span>'}</td>`; };
   const datos = o => `<td class="b lab-cod"><a href="#" data-lab-ficha="${esc(o.key)}" title="Abrir la ficha de labores">${esc(o.x.s)}</a>${o.cana ? ` <small class="lab-fu lab-fu-cana" title="${esc(labCanaTit(o.cana))}">${o.enCosecha || o.cana.est === 'I' ? '🌾 en cosecha' : '🌾 cosechada'}</small>` : ''}${o.fuente === 'maestro' ? ' <small class="lab-fu" title="Cosechada según el maestro; aún no está en el Excel de labores pendientes">maestro</small>' : o.fuente === 'manual' ? ' <small class="lab-fu lab-fu-man" title="Agregada a mano o desde otro Excel; aún no está en el Excel de labores pendientes">agregada</small>' : ''}${o.cierre ? ` <small class="lab-fu lab-fu-cer" title="${esc(o.cierre.t)} · no suma en el área en proceso">🔒 cerrada</small>` : ''}</td>
     <td>${esc(msHacN(o.x.hac)) || '<span class="meta">—</span>'}</td><td>${esc(o.x.zona ?? '')}</td><td>${esc(o.x.zonaAgro || '')}</td><td class="n">${msN(o.x.area, 2)}${o.x.par ? `<small class="lab-t" title="Parcial (ha) según el Excel">parcial ${msN(o.x.par, 2)}</small>` : ''}</td>
-    <td>${esc(o.x.variedad || '—')}</td><td class="n">${o.x.nCorte != null ? msN(o.x.nCorte) : esc(o.x.tipo || '')}</td><td>${labF(o.x.ultCorte)}${o.x.desdeSiembra ? '<small class="lab-t">siembra</small>' : ''}</td><td class="n">${o.dd}</td>`;
+    <td>${esc(o.x.variedad || '—')}</td><td class="n">${o.x.nCorte != null ? msN(o.x.nCorte) : esc(o.x.tipo || '')}</td><td>${labF(o.x.ultCorte)}${o.x.desdeSiembra ? '<small class="lab-t">siembra</small>' : ''}</td><td class="n">${o.dd}</td>${despCel(o)}`;
   const mL = labProm(ord.map(o => ({d:o.dd, c:labCorteRef(o)})));
-  const cabDatos = `<th>Suerte</th><th>Hacienda</th><th title="Zona">Z</th><th title="Zona agroecológica">Z. agro</th><th class="n">Área</th><th>Variedad</th><th class="n">Corte</th><th>Cosechada</th><th class="n lab-th2" title="${esc('Días después de cosecha: desde el corte (o la siembra) hasta hoy. ' + labPromT(mL, 'de la lista'))}">Días después<br>de cosecha${mL.p != null ? `<small class="lab-th-prom">prom. ${msN(mL.p, 0)}</small>` : ''}</th>`;
+  const cabDatos = `<th>Suerte</th><th>Hacienda</th><th title="Zona">Z</th><th title="Zona agroecológica">Z. agro</th><th class="n">Área</th><th>Variedad</th><th class="n">Corte</th><th>Cosechada</th><th class="n lab-th2" title="${esc('Días después de cosecha: desde el corte (o la siembra) hasta hoy. ' + labPromT(mL, 'de la lista'))}">Días después<br>de cosecha${mL.p != null ? `<small class="lab-th-prom">prom. ${msN(mL.p, 0)}</small>` : ''}</th><th title="¿La suerte ya está despajada? (se marca con el botón; filtro «Despaje» arriba)">Despaje</th>`;
   // Una labor elegida: una fila por suerte con su estado y, en modo editor, las fechas para programar o marcar hecha
   // Labores previas: con Fertilización elegida, en qué va la roturación (1ra / 2da / única / no se rotura); con 2da, la 1ra
   const prevCol = LbSel && (LbSel.k === 'fert' || LbSel.k === 'rotur2') ? (LbSel.k === 'fert' ? 'Roturación' : '1ra roturación') : '';
@@ -378,18 +393,18 @@ function renderLabores(){
   const tabla = LbSel
     ? `<table class="sim-t lab-tab"><thead><tr>${cabDatos}${LbSel.bd ? '<th class="n" title="Hectáreas pendientes">Pend. ha</th>' : ''}${prevCol ? `<th title="Cómo va la labor anterior en cada suerte">${prevCol}</th>` : ''}<th title="Pasa el mouse sobre el estado para ver el detalle">Estado</th>${ed ? '<th title="Marca la labor como programada o realizada (con la fecha de hoy; otras fechas en la ficha 📝)">Marcar</th>' : ''}<th></th></tr></thead>
       <tbody>${ord.map(o => filaLabor(o, LbSel)).join('') || `<tr><td colspan="16" class="nores">Ninguna suerte con esos filtros.</td></tr>`}</tbody>
-      ${ord.length ? `<tfoot><tr><td colspan="4">Total · ${ord.length} suertes</td><td class="n b">${msN(ha(ord), 2)}</td><td colspan="4"></td>${LbSel.bd ? `<td class="n b">${msN(sum(ord.filter(o => labPorHacer(labEstado(o, LbSel).e)), o => labHa(o, LbSel)), 2)}</td>` : ''}<td colspan="${(ed ? 3 : 2) + (prevCol ? 1 : 0)}"></td></tr></tfoot>` : ''}</table>`
+      ${ord.length ? `<tfoot><tr><td colspan="4">Total · ${ord.length} suertes</td><td class="n b">${msN(ha(ord), 2)}</td><td colspan="5"></td>${LbSel.bd ? `<td class="n b">${msN(sum(ord.filter(o => labPorHacer(labEstado(o, LbSel).e)), o => labHa(o, LbSel)), 2)}</td>` : ''}<td colspan="${(ed ? 3 : 2) + (prevCol ? 1 : 0)}"></td></tr></tfoot>` : ''}</table>`
     : `<table class="sim-t lab-tab"><thead><tr>${cabDatos}${LAB_COLS.map(Lb => `<th title="${Lb.n}: ${P[Lb.k][0]}–${P[Lb.k][1]} días después del corte">${Lb.ico} ${Lb.c || Lb.n}</th>`).join('')}<th></th></tr></thead>
-      <tbody>${ord.map(o => `${trA(o)}${datos(o)}${LAB_COLS.map(Lb => `<td>${chipHa(o, Lb)}</td>`).join('')}${fichaBtn(o)}</tr>`).join('') || `<tr><td colspan="${10 + LAB_LABORES.length}" class="nores">Ninguna suerte con esos filtros.</td></tr>`}</tbody>
-      ${ord.length ? `<tfoot><tr><td colspan="4">Total · ${ord.length} suertes</td><td class="n b">${msN(ha(ord), 2)}</td><td colspan="${5 + LAB_LABORES.length}"></td></tr></tfoot>` : ''}</table>`;
+      <tbody>${ord.map(o => `${trA(o)}${datos(o)}${LAB_COLS.map(Lb => `<td>${chipHa(o, Lb)}</td>`).join('')}${fichaBtn(o)}</tr>`).join('') || `<tr><td colspan="${11 + LAB_LABORES.length}" class="nores">Ninguna suerte con esos filtros.</td></tr>`}</tbody>
+      ${ord.length ? `<tfoot><tr><td colspan="4">Total · ${ord.length} suertes</td><td class="n b">${msN(ha(ord), 2)}</td><td colspan="${6 + LAB_LABORES.length}"></td></tr></tfoot>` : ''}</table>`;
   // Selector de labor (cuántas suertes pendientes tiene cada una con los demás filtros)
   // Botones: Todas · Roturación (toda junta) · 1ra · 2da · Única · Fertilización
-  const pendDe = v => T.filter(o => !o.cierre && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && labSelPasa(o, v)
+  const pendDe = v => T.filter(o => !o.cierre && labDespPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && labSelPasa(o, v)
     && (labSelLb(v) ? labPorHacer(labEstado(o, labSelLb(v)).e) : labSelLabs(v).some(L => labPorHacer(labEstado(o, L).e)))).length;
   const BOT = [['rot', LAB_SEL_EXTRA.rot], ['rotur', null], ['rotur2', null], ['unica', LAB_SEL_EXTRA.unica], ['fert', null]].map(([v, x]) => { const L = x || LAB_LABORES.find(y => y.k === v); return {v, n:L.n, ico:L.ico, col:L.col}; });
   const selector = `<div class="lab-seg"><button type="button" class="${!labE.labor ? 'on' : ''}" data-lab-labor="">Todas</button>${BOT.map(b => `<button type="button" class="${labE.labor === b.v ? 'on' : ''}${b.v === 'rot' ? ' lab-seg-rot' : ''}" style="--c:${b.col}" data-lab-labor="${b.v}" title="${pendDe(b.v)} suertes pendientes${b.v === 'rot' ? ' de alguna roturación (1ra, 2da o única)' : b.v === 'rotur' ? ' (sin las de roturación única)' : ''}">${b.ico} ${b.n}</button>`).join('')}</div>`;
   // Botones de estado con su cuenta (con los demás filtros): todas / realizadas / pendientes / vencidas / sin dato
-  const baseT = T.filter(o => labSelPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && (!labE.fuente || o.fuente === labE.fuente)), base = baseT.filter(o => !o.cierre);
+  const baseT = T.filter(o => labSelPasa(o) && labDespPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && (!labE.fuente || o.fuente === labE.fuente)), base = baseT.filter(o => !o.cierre);
   const nEst = v => v === 'quitada' ? TQ.filter(o => (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac)).length : v === 'cerrada' ? baseT.length - base.length : !v ? base.length : base.filter(o => LbSel ? labCumple(labEstado(o, LbSel).e, v, o) : (() => { const E = labSelLabs().map(Lb => labEstado(o, Lb).e); return v === 'hecha' ? E.every(e => labCumple(e, v, o)) : E.some(e => labCumple(e, v, o)); })()).length;
   const estBtns = `<div class="lab-pills">${[['', 'Todas'], ['hecha', 'Realizadas'], ['pend', 'Pendientes'], ['tarde', `Tardías +${LAB_TARDE} d`], ['sindato', 'Sin dato'], ['cerrada', '🔒 Cerradas'], ['quitada', '🚫 Quitadas']].filter(([v]) => (v !== 'sindato' && v !== 'cerrada' && v !== 'quitada') || nEst(v) || labE.estado === v).map(([v, t]) =>
     `<button type="button" class="${labE.estado === v ? 'on' : ''} est-${v || 'todas'}" data-lab-est="${v}">${t} <b>${nEst(v)}</b></button>`).join('')}</div>`;
@@ -433,6 +448,7 @@ Cerradas (no suman en proceso): ${T.filter(o => o.cierre).length} suertes · ${m
         <input id="lab-txt" class="pr-buscar" placeholder="🔎 Buscar suerte, hacienda o variedad…" value="${esc(labE.txt)}">
         <select id="lab-zona">${opt('', 'Zona', labE.zona)}${opt('1', 'Zona 1', labE.zona)}${opt('2', 'Zona 2', labE.zona)}</select>
         <select id="lab-hac">${opt('', 'Hacienda', labE.hac)}${hacs.map(h => opt(h, msHacN(h), labE.hac)).join('')}</select>
+        <select id="lab-desp" class="${labE.desp ? 'on' : ''}" title="Despaje: ver solo las despajadas o las que faltan por despajar">${opt('', 'Despaje (todas)', labE.desp || '')}${opt('si', `🍂 Despajadas (${T.filter(o => !o.cierre && labDespajada(o)).length})`, labE.desp || '')}${opt('no', `Sin despajar (${T.filter(o => !o.cierre && !labDespajada(o)).length})`, labE.desp || '')}</select>
         ${!LbSel || LAB_ROT.includes(LbSel.k) ? (() => { const otros = [...new Set(T.flatMap(o => LAB_LABORES.filter(L => LAB_ROT.includes(L.k)).flatMap(L => labImpls(o, L))))].filter(v => !LAB_IMPL.includes(v)).sort();
           return `<select id="lab-impl" title="Implemento de roturación: el anotado en la ficha o, si no hay, el de la labor (1ra = Convencional, 2da = Triple, única = Subesca)" class="${labE.impl ? 'on' : ''}">${opt('', 'Implemento', labE.impl || '')}${[...LAB_IMPL, ...otros].map(v => opt(v, v, labE.impl || '')).join('')}${opt('__sin', 'Sin implemento anotado', labE.impl || '')}</select>`; })() : ''}
         <select id="lab-orden" title="Orden">${opt('corte', 'Días después de cosecha: mayor a menor', labE.orden)}${opt('nuevas', 'Días después de cosecha: menor a mayor', labE.orden)}${opt('excel', 'Orden del Excel', labE.orden)}${opt('hac', 'Por hacienda', labE.orden)}${opt('area', 'Por área', labE.orden)}</select>
@@ -803,6 +819,9 @@ q('labores').addEventListener('click', e => {
   const dv = t.closest('[data-lab-devolver]');
   if (dv && MODO_EDICION) { const key = dv.dataset.labDevolver; modCambio(() => { labSet(key, 'quitar', 'f', ''); labSet(key, 'quitar', 'm', ''); });
     toast(`↩ ${key.split('|')[0]} volvió al control · recuerda 🚀 Publicar`); return; }
+  const dsp = t.closest('[data-lab-desp]');
+  if (dsp && MODO_EDICION) { const key = dsp.dataset.labDesp, o = labSuertes().find(y => y.key === key), si = o && labDespajada(o);
+    modCambio(() => { labSet(key, 'desp', 's', si ? '' : 'si'); labSet(key, 'desp', 'f', si ? '' : labHoy()); }); return; }
   const cz = t.closest('[data-lab-cierre]');
   if (cz) { const [s, f, que] = cz.dataset.labCierre.split('|'), o = que === 'cerrar' && labSuertes().find(y => y.key === `${s}|${f}`);
     const faltan = o ? LAB_LABORES.filter(L => labPorHacer(labEstado(o, L).e) || labEstado(o, L).e === 'sindato').map(L => L.n) : [];
@@ -837,7 +856,7 @@ q('labores').addEventListener('change', e => {
   if (pa) { const v = Math.max(0, Math.round(+t.value || 0)); modCambio(() => { const D = DB.labores = DB.labores || {params:{}, reg:{}}; const P = D.params = Object.assign({}, labPar(), D.params || {});
     if (pa === 'dias') P.dias = Math.max(15, v); else { const [k, i] = pa.split('|'); P[k] = [...P[k]]; P[k][+i] = v; if (P[k][0] > P[k][1]) P[k] = [P[k][1], P[k][0]]; } }); return; }
   if (t.id === 'lab-pf') { labE.progFecha = t.value; return; }
-  const k = {'lab-zona':'zona', 'lab-hac':'hac', 'lab-impl':'impl', 'lab-estado':'estado', 'lab-orden':'orden', 'lab-fuente':'fuente'}[t.id]; if (k) { labE[k] = t.value; renderLabores(); }
+  const k = {'lab-zona':'zona', 'lab-hac':'hac', 'lab-impl':'impl', 'lab-estado':'estado', 'lab-orden':'orden', 'lab-fuente':'fuente', 'lab-desp':'desp'}[t.id]; if (k) { labE[k] = t.value; renderLabores(); }
 });
 let labEspera = 0;
 q('labores').addEventListener('input', e => { if (e.target.id === 'lab-txt') { labE.txt = e.target.value; clearTimeout(labEspera); labEspera = setTimeout(() => redibujarConservando('lab-txt', renderLabores), 250); } });
