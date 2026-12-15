@@ -309,6 +309,7 @@ function buildLaborPanels(){
         <td style="color:var(--dim);font-size:10px;text-align:left">${esc(r.cont)}</td>
         <td style="text-align:left">${MODO_EDICION?celdaEditable(r,'obs','Escribir observación…','var(--amber)')
           :r.obs?`<span style="font-size:9px;color:var(--amber)">${esc(r.obs)}</span>`:'<span style="color:var(--muted);font-size:9px">—</span>'}</td>
+        <td style="text-align:left">${celdaFechaAps(r)}</td>
         <td style="text-align:left">${MODO_EDICION?celdaEditable(r,'variedad','Escribir variedad…','var(--violet)')
           :r.variedad?`<span style="font-size:9px;color:var(--violet)">${esc(r.variedad)}</span>`:'<span style="color:var(--muted);font-size:9px">—</span>'}</td>
       </tr>`).join('');
@@ -319,7 +320,7 @@ function buildLaborPanels(){
         <div class="lscard"><div class="lscard-lbl">Haciendas</div><div class="lscard-val" style="color:${clr}">${hacs.length}</div><div class="lscard-sub">${esc(hacs.join(' · '))}</div></div>
       </div>
       <div class="ltbl-wrap"><table>
-        <thead><tr><th style="text-align:left">Hacienda</th><th style="text-align:left">Suerte</th><th>Z</th><th>Área (ha)</th><th>Días lucro</th><th style="text-align:left">Contratista</th><th style="text-align:left">Observación</th><th style="text-align:left">Variedad</th></tr></thead>
+        <thead><tr><th style="text-align:left">Hacienda</th><th style="text-align:left">Suerte</th><th>Z</th><th>Área (ha)</th><th>Días lucro</th><th style="text-align:left">Contratista</th><th style="text-align:left">Observación</th><th style="text-align:left" title="Fecha en que se terminó esta labor en la suerte (debajo, las fechas de las otras labores ya anotadas)">Fecha realizada</th><th style="text-align:left">Variedad</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
     </div>`;
@@ -409,6 +410,16 @@ function renderComparativo(){
 }
 
 // En modo editor, Observación y Variedad se escriben directo en la tabla de labores
+// Fecha realizada de cada labor del comité por suerte: DB.fechasAps = {'3111-131': {'DESCEPADA':'2026-12-10', …}}
+// (aparte de DB.proceso, que se reemplaza cada semana al cargar la ruta: así no se pierde el historial)
+const fechaApsTxt=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return m?`${+m[3]} ${MES_CORTO[+m[2]-1]}${+m[1]===new Date().getFullYear()?'':' '+m[1].slice(2)}`:'';};
+function celdaFechaAps(r){
+  const F=(DB.fechasAps||{})[r.sue]||{},lab=r.labor||'',f=F[lab]||'';
+  const otras=Object.entries(F).filter(([k,v])=>k!==lab&&v).sort((a,b)=>a[1]<b[1]?-1:1).map(([k,v])=>`${k.charAt(0)+k.slice(1).toLowerCase()} ${fechaApsTxt(v)}`).join(' · ');
+  const hist=otras?`<small class="aps-fhist" title="Otras labores ya hechas en esta suerte">${esc(otras)}</small>`:'';
+  if(MODO_EDICION)return`<input type="date" class="aps-fecha ${f?'on':''}" data-sue="${esc(r.sue)}" data-lab="${esc(lab)}" value="${esc(f)}" title="Fecha en que se terminó la ${esc(lab.toLowerCase())} en ${esc(r.sue)}">${hist}`;
+  return(f?`<span class="aps-fok">✓ ${fechaApsTxt(f)}</span>`:'<span style="color:var(--muted);font-size:9px">—</span>')+hist;
+}
 function celdaEditable(r,campo,ph,color){
   return`<input class="celda-edit" data-i="${DB.proceso.indexOf(r)}" data-campo="${campo}" value="${esc(r[campo]||'')}" placeholder="${ph}" style="color:${color}">`;
 }
@@ -419,6 +430,14 @@ q('labor-panels').addEventListener('change',e=>{
   r[inp.dataset.campo]=v||null;inp.value=v;
   save();renderEstadoEdicion();
   toast(`✓ ${inp.dataset.campo==='obs'?'Observación':'Variedad'} de ${r.sue} guardada`);
+});
+q('labor-panels').addEventListener('change',e=>{
+  const inp=e.target.closest('.aps-fecha');if(!inp||!MODO_EDICION)return;
+  const s=inp.dataset.sue,lab=inp.dataset.lab,v=inp.value;
+  const F=DB.fechasAps=DB.fechasAps||{},x=F[s]=F[s]||{};
+  if(v)x[lab]=v;else delete x[lab];if(!Object.keys(x).length)delete F[s];if(!Object.keys(F).length)delete DB.fechasAps;
+  save();renderEstadoEdicion();buildLaborPanels();
+  toast(v?`✓ ${lab.charAt(0)+lab.slice(1).toLowerCase()} de ${s} realizada el ${fechaApsTxt(v)} · recuerda 🚀 Publicar`:`Fecha de ${lab.toLowerCase()} de ${s} borrada`);
 });
 q('labor-panels').addEventListener('keydown',e=>{if(e.target.closest('.celda-edit')&&e.key==='Enter')e.target.blur();});
 

@@ -94,7 +94,7 @@ function loadDB(){
 }
 // Módulos del portal que solo se editan a mano (no los trae el Excel semanal) y su copia "tal como se
 // cargó", para saber qué se cambió aquí sin publicar
-const MODULOS_LOCALES = ['estructura', 'protocolos', 'proyectos', 'portada', 'agronomia', 'sim', 'ppto2027', 'freatico', 'lluvias', 'cosechaNF', 'maestroSuertes', 'usuarios', 'labores', 'levante'];
+const MODULOS_LOCALES = ['fechasAps', 'estructura', 'protocolos', 'proyectos', 'portada', 'agronomia', 'sim', 'ppto2027', 'freatico', 'lluvias', 'cosechaNF', 'maestroSuertes', 'usuarios', 'labores', 'levante'];
 const BASE_KEY = 'comite-aps:base';
 function guardarBase(d){
   if (!GUARDA_LOCAL) return;
@@ -170,7 +170,9 @@ const SEED = {
   usuarios: { lista: ${lista(d.usuarios.lista, '    ')} },` : ''}${d.portada ? `
   // Imagen de la portada del portal (foto del equipo o del área)
   portada: ${J(d.portada)},` : ''}
-  costos: ${lista(d.costos)},
+${d.fechasAps && Object.keys(d.fechasAps).length ? `  // Fecha realizada de cada labor del comité por suerte (panel APS · detalle por labor)
+  fechasAps: ${J(d.fechasAps)},
+` : ''}  costos: ${lista(d.costos)},
 };
 `;
 }
