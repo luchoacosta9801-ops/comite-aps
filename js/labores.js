@@ -69,6 +69,56 @@ const labDias = (a, b) => Math.round((Date.parse(b + 'T00:00:00') - Date.parse(a
 const labMenos = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() - n); return labISO(d); };
 const labLunes = iso => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return labISO(d); };
 
+// ── 🌾 Caña ingresada: Excel diario de báscula (Documents\OPERACIONES CAMPO - LEVANTE\Caña ingresada, hoja SUERTES) ──
+// Se guarda solo lo agronómico: suerte, inicio y fin de cosecha, estado (T terminada / I en cosecha), área, corte,
+// hacienda y número de zona. Fin = columna «FECHA TERMINA» (BB); si viene con un año menor (p. ej. 2025, error del
+// archivo) se le pone el año del inicio. DB.labores.cana = {archivo, mod, filas:[{s, f, ini, est, a, nc, hac, z}]}
+const labCana = () => ((labDatos().cana || {}).filas || []);
+const labCanaTit = c => `Caña ingresada (báscula): ${c.est === 'I' ? 'en cosecha' : 'cosecha terminada'} · inicio ${labF(c.ini)} · ${c.est === 'I' ? 'termina aprox.' : 'terminó'} ${labF(c.f)}`;
+function labCanaLeer(X, buf, archivo){
+  const wb = X.read(buf, {type:'array'});
+  for (const n of wb.SheetNames) {
+    const F = X.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:''});
+    const iH = F.slice(0, 20).findIndex(r => r.some(c => /^FECHA TERMINA/.test(norm(c))) && r.some(c => /UBICACION TECNICA/.test(norm(c))));
+    if (iH < 0) continue;
+    const H = F[iH].map(c => norm(c)), col = re => H.findIndex(h => re.test(h));
+    const C = {s:col(/UBICACION TECNICA/), t:col(/^T$/), a:col(/^AREA$/), nc:col(/^CTE$/), hac:col(/^HACIENDA$/), z:col(/^ZONA$/), ini:col(/^FECHA INICIO/), fin:col(/^FECHA TERMINA/)};
+    const num = v => v === '' || v == null || isNaN(+String(v).replace(',', '.')) ? undefined : +String(v).replace(',', '.');
+    const filas = [];
+    F.slice(iH + 1).forEach(r => { const s = frCodSuerte(r[C.s]); if (!s) return;
+      const ini = labFechaXL(r[C.ini]); let f = labFechaXL(r[C.fin]) || ini; if (!f) return;
+      if (ini && f < ini) { const y = +ini.slice(0, 4); f = `${y}${f.slice(4)}`; if (f < ini) f = `${y + 1}${f.slice(4)}`; }   // año mal en el archivo (2025 → 2026)
+      const zm = /Z\s*(\d+)/i.exec(String(r[C.z] || '')), o = {s, f, ini:ini || undefined, est:String(r[C.t] || '').trim().toUpperCase() === 'I' ? 'I' : 'T',
+        a:num(r[C.a]), nc:num(r[C.nc]), hac:String(r[C.hac] || '').trim() || undefined, z:zm ? +zm[1] : undefined};
+      Object.keys(o).forEach(k => o[k] === undefined && delete o[k]);
+      const j = filas.findIndex(x => x.s === s); if (j >= 0) { if (filas[j].f < f) filas[j] = o; } else filas.push(o); });
+    if (!filas.length) throw new Error(`La hoja ${n} no trae suertes`);
+    return {archivo, hoja:n, filas};
+  }
+  throw new Error('No encontré la hoja de caña ingresada (con «Ubicación Tecnica» y «FECHA TERMINA»)');
+}
+function labCanaAplicar(R, auto){
+  const antes = new Set(labSuertes().map(o => o.x.s));
+  modCambio(() => { const D = DB.labores = DB.labores || {params:{}, reg:{}}; D.cana = R; });
+  const nuevas = labSuertes().filter(o => o.fuente === 'cana' && !antes.has(o.x.s)).length, act = labSuertes().filter(o => o.cana && o.fuente !== 'cana' && o.fk).length;
+  toast(`🌾 Caña ingresada (${R.archivo}): ${R.filas.length} suertes · ${nuevas} nuevas en proceso${act ? ` · ${act} con la fecha de cosecha actualizada` : ''} · recuerda 🚀 Publicar`, auto ? 6000 : 8000);
+}
+let labCanaTrayendo = false;
+function labCanaDesdeServidor(auto){
+  if (labCanaTrayendo) return; const H = {cache:'no-store', headers:{'X-Comite':'1'}}, C0 = labDatos().cana || {};
+  const traer = () => { labCanaTrayendo = true;
+    return fetch(API_BASE + 'api/cana', H).then(r => { if (!r.ok) return r.json().then(j => { throw new Error(j.error || 'No se pudo traer'); });
+      const nom = decodeURIComponent(r.headers.get('X-Archivo') || 'caña.xlsx'), fh = (r.headers.get('X-Fecha') || '').slice(0, 19);
+      return Promise.all([cargarXLSX(), r.arrayBuffer()]).then(([X, buf]) => labCanaAplicar(Object.assign(labCanaLeer(X, buf, nom), {mod:fh}), auto)); })
+      .finally(() => { labCanaTrayendo = false; }); };
+  if (!auto) return traer().catch(e => toast('⚠ Caña ingresada: ' + (e.message === 'Failed to fetch' ? 'el servidor de este PC no responde' : e.message || e)));
+  fetch(API_BASE + 'api/cana?info=1', H).then(r => r.ok ? r.json() : null).then(info => {
+    if (!info || !info.ok) return;
+    if (C0.archivo === info.archivo && C0.mod && C0.mod >= String(info.fecha).slice(0, 19)) return;
+    return traer();
+  }).catch(() => {});
+}
+
 // Suertes del control: las del reporte (cada corte) + las cosechadas según el maestro que el reporte no trae
 // conQuitadas: también las «quitadas del control» (reg[key].quitar.f): no se les van a hacer labores y no cuentan en nada
 function labSuertes(conQuitadas){
@@ -76,7 +126,7 @@ function labSuertes(conQuitadas){
   const P = labPar(), hoy = labHoy(), R = labDatos().reg || {}, B = labReporte();
   const ms = msFilas().filter(x => x.emp === 'RIOP'), porCod = {};
   ms.forEach(x => { const o = porCod[x.s]; if (!o || (/^CAÑA$/i.test(x.uso || '') && !/^CAÑA$/i.test(o.uso || ''))) porCod[x.s] = x; });
-  const out = [];
+  const out = [], CA = labCana();
   if (B) B.filas.forEach((f, i) => { const m = porCod[f.s] || {};
     out.push({x:{s:f.s, hac:m.hac || '', zona:f.z ?? m.zona, area:f.a, variedad:m.variedad || f.v, nCorte:m.nCorte ?? f.nc, ultCorte:f.f, zonaAgro:f.za || m.zonaAgro, tipo:f.tipo,
       desdeSiembra:!!(f.fs && f.f === f.fs && f.fs !== f.fc), par:f.par}, bd:f, fuente:'reporte', i}); });
@@ -87,13 +137,28 @@ function labSuertes(conQuitadas){
   EX.forEach((f, i) => { const m = porCod[f.s] || {};
     out.push({x:{s:f.s, hac:m.hac || f.hac || '', zona:f.z ?? m.zona, area:f.a ?? m.area, variedad:f.v || m.variedad, nCorte:f.nc ?? m.nCorte, ultCorte:f.f, zonaAgro:f.za || m.zonaAgro, par:f.par},
       bd:Object.assign({}, f, {sn:1}), fuente:'manual', i:5e5 + i}); });
+  // 🌾 Caña ingresada (DB.labores.cana, Excel diario de báscula): la fecha en que terminó la cosecha (col. BB) actualiza
+  // los días después de cosecha de la suerte que ya está en el control (misma cosecha: ±20 días; la clave de sus
+  // registros no cambia), y las que no están entran como suertes en proceso (fuente 'cana', clave suerte|fecha inicio)
+  // Misma cosecha: ±20 días, o ±20 días corrido un año (suertes agregadas con la fecha del corte anterior del maestro o con el año mal)
+  const misma = (a, b) => [0, 365, -365].some(k => Math.abs(labDias(a, b) - k) <= 20);
+  CA.forEach(c => { const o = out.find(y => y.x.s === c.s && (misma(y.x.ultCorte, c.f) || (c.ini && misma(y.x.ultCorte, c.ini))));
+    if (o) { if (o.x.ultCorte !== c.f) { o.fk = o.x.ultCorte; o.x.ultCorte = c.f; } o.cana = c; return; }
+    if (out.some(y => y.x.s === c.s && labDias(c.f, y.x.ultCorte) > 20)) return;   // el control ya trae una cosecha posterior
+    const m = porCod[c.s] || {};
+    out.push({x:{s:c.s, hac:m.hac || c.hac || '', zona:m.zona ?? c.z, area:c.a ?? m.area, variedad:m.variedad, nCorte:m.nCorte ?? c.nc, ultCorte:c.f, zonaAgro:m.zonaAgro},
+      bd:null, fuente:'cana', i:9e5, cana:c, fk:c.ini && c.ini !== c.f ? c.ini : undefined}); });
   const renov = new Set((DB.lotes || []).map(l => l.s + '|' + norm(l.h)));
   ms.filter(x => x.ultCorte && x.estado !== 'PROCESO' && /^(CAÑA|SEMILLA)$/i.test(x.uso || '') && !renov.has(x.s + '|' + norm(x.hac)))
     .forEach(x => { const dd = labDias(x.ultCorte, hoy); if (dd < 0 || dd > P.dias) return;
       // Ya está en el reporte si trae esa suerte con un corte de la misma fecha o posterior (±10 días)
-      if (enExcel(x.s, x.ultCorte) || EX.some(f => f.s === x.s && labDias(x.ultCorte, f.f) >= -10)) return;
+      if (enExcel(x.s, x.ultCorte) || EX.some(f => f.s === x.s && labDias(x.ultCorte, f.f) >= -10) || out.some(y => y.cana && y.x.s === x.s && labDias(x.ultCorte, y.x.ultCorte) >= -10)) return;
       out.push({x:{s:x.s, hac:x.hac, zona:x.zona, area:x.area, variedad:x.variedad, nCorte:x.nCorte, ultCorte:x.ultCorte, zonaAgro:x.zonaAgro}, bd:null, fuente:'maestro', i:1e6}); });
-  return out.map(o => Object.assign(o, {dd:labDias(o.x.ultCorte, hoy), key:`${o.x.s}|${o.x.ultCorte}`}))
+  // Clave de los registros: suerte|fecha con que entró al control (fk si la fecha se actualizó con la caña ingresada);
+  // si la suerte venía de la caña ingresada (clave suerte|inicio de cosecha) y ya tiene registros, se siguen usando
+  return out.map(o => { const k1 = `${o.x.s}|${o.fk || o.x.ultCorte}`, k2 = o.cana && o.cana.ini ? `${o.x.s}|${o.cana.ini}` : '', k3 = `${o.x.s}|${o.x.ultCorte}`;
+      const key = R[k1] ? k1 : k2 && R[k2] ? k2 : R[k3] ? k3 : k1, d = labDias(o.x.ultCorte, hoy);
+      return Object.assign(o, {dd:Math.max(0, d), enCosecha:d < 0, key}); })
     .map(o => Object.assign(o, {reg:R[o.key] || {}}))
     .map(o => Object.assign(o, {cierre:labCierre(o), quitada:(o.reg.quitar && o.reg.quitar.f) ? o.reg.quitar : null}))
     .filter(o => conQuitadas || !o.quitada);
@@ -171,6 +236,7 @@ const LAB_PROM_DESDE = '2026-01-01';
 // trae corte de 2025, la suerte agregada a mano no cuenta aunque tenga otra fecha, p. ej. 3102-090). Solo en las
 // agregadas a mano: en las del Excel el maestro puede traer el corte anterior y la fecha buena es la del control
 function labCorteRef(o){
+  if (o.cana) return o.x.ultCorte;   // fecha de la báscula: es la buena
   let m = null; try { if (o.fuente === 'manual' && typeof msFilas === 'function') { const F = msFilas(); if (labCorteRef.F !== F) { labCorteRef.F = F; labCorteRef.m = new Map(F.filter(x => x.emp === 'RIOP').map(x => [x.s, x.ultCorte])); } m = labCorteRef.m.get(o.x.s); } } catch (e) {}
   return [o.x.ultCorte, m].filter(Boolean).sort()[0] || '';
 }
@@ -287,7 +353,7 @@ function renderLabores(){
     if (o.quitada) return `<td class="lab-acc-fila"><small class="lab-t" title="Quitada del control el ${labF(o.quitada.f)}">🚫 ${esc(o.quitada.m || 'Quitada')} · ${labF(o.quitada.f)}</small>${ed ? `<button type="button" class="lab-cz" data-lab-devolver="${esc(o.key)}" title="Vuelve al control de labores (con lo que tenía anotado)">↩ Devolver</button>` : ''}</td>`;
     const qt = ed ? `<button type="button" class="lab-qt" data-lab-quitar="${esc(o.key)}" title="Quitar del control: no se le van a hacer labores (no cuenta en pendientes, cerradas ni indicadores; se puede devolver)">🚫</button>` : '';
     return `<td class="lab-acc-fila">${cz}${qt}<button type="button" class="plegar-todo lab-fbtn" data-lab-ficha="${esc(o.key)}" title="Ficha de labores: roturación y fertilización (con quién, implemento, producto)">📝</button>${ed ? `<button type="button" class="lab-env${yaEn ? ' ya' : ''}" data-lab-env="${esc(o.key)}" title="${yaEn ? `Ya está en la programación de la semana del ${labF(semPg)} (tócalo para enviar otra labor)` : `Enviar a la programación de la semana del ${labF(semPg)}`}">${yaEn ? '✓ Enviada' : '📤 Enviar'}</button>` : ''}</td>`; };
-  const datos = o => `<td class="b lab-cod"><a href="#" data-lab-ficha="${esc(o.key)}" title="Abrir la ficha de labores">${esc(o.x.s)}</a>${o.fuente === 'maestro' ? ' <small class="lab-fu" title="Cosechada según el maestro; aún no está en el Excel de labores pendientes">maestro</small>' : o.fuente === 'manual' ? ' <small class="lab-fu lab-fu-man" title="Agregada a mano o desde otro Excel; aún no está en el Excel de labores pendientes">agregada</small>' : ''}${o.cierre ? ` <small class="lab-fu lab-fu-cer" title="${esc(o.cierre.t)} · no suma en el área en proceso">🔒 cerrada</small>` : ''}</td>
+  const datos = o => `<td class="b lab-cod"><a href="#" data-lab-ficha="${esc(o.key)}" title="Abrir la ficha de labores">${esc(o.x.s)}</a>${o.cana ? ` <small class="lab-fu lab-fu-cana" title="${esc(labCanaTit(o.cana))}">${o.enCosecha || o.cana.est === 'I' ? '🌾 en cosecha' : '🌾 cosechada'}</small>` : ''}${o.fuente === 'maestro' ? ' <small class="lab-fu" title="Cosechada según el maestro; aún no está en el Excel de labores pendientes">maestro</small>' : o.fuente === 'manual' ? ' <small class="lab-fu lab-fu-man" title="Agregada a mano o desde otro Excel; aún no está en el Excel de labores pendientes">agregada</small>' : ''}${o.cierre ? ` <small class="lab-fu lab-fu-cer" title="${esc(o.cierre.t)} · no suma en el área en proceso">🔒 cerrada</small>` : ''}</td>
     <td>${esc(msHacN(o.x.hac)) || '<span class="meta">—</span>'}</td><td>${esc(o.x.zona ?? '')}</td><td>${esc(o.x.zonaAgro || '')}</td><td class="n">${msN(o.x.area, 2)}${o.x.par ? `<small class="lab-t" title="Parcial (ha) según el Excel">parcial ${msN(o.x.par, 2)}</small>` : ''}</td>
     <td>${esc(o.x.variedad || '—')}</td><td class="n">${o.x.nCorte != null ? msN(o.x.nCorte) : esc(o.x.tipo || '')}</td><td>${labF(o.x.ultCorte)}${o.x.desdeSiembra ? '<small class="lab-t">siembra</small>' : ''}</td><td class="n">${o.dd}</td>`;
   const mL = labProm(ord.map(o => ({d:o.dd, c:labCorteRef(o)})));
@@ -382,7 +448,7 @@ Cerradas (no suman en proceso): ${T.filter(o => o.cierre).length} suertes · ${m
       <button type="button" class="plegar-todo" data-lab-par-def>↺ Valores por defecto</button>
       ${B ? '<button type="button" class="plegar-todo" data-lab-quitar title="Quitar el Excel cargado (quedan solo las cosechadas según el maestro)">✕ Quitar Excel</button>' : ''}</div></div>` : ''}`;
   if (labE.ficha) labFicha(labE.ficha);
-  if (ed && !labRevisado) { labRevisado = true; labDesdeServidor(true); }
+  if (ed && !labRevisado) { labRevisado = true; labDesdeServidor(true); labCanaDesdeServidor(true); }
 }
 const labCargaHTML = () => `<div class="lab-carga"><span>📥 Labores pendientes (Excel «Maestro Suertes y labores pendientes», hoja <b>Hoja1 (2)</b>):</span>
   <label class="plegar-todo pt-file">📂 Cargar Excel…<input type="file" id="lab-archivo" accept=".xlsx,.xls,.xlsm" hidden></label>
@@ -506,7 +572,7 @@ function labDesdeServidor(auto){
     return traer();
   }).catch(() => {});
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && vistaActual === 'lab' && MODO_EDICION) labDesdeServidor(true); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && vistaActual === 'lab' && MODO_EDICION) { labDesdeServidor(true); labCanaDesdeServidor(true); } });
 
 // Cambios (solo en modo editor): fechas por suerte y labor, programación en bloque y parámetros
 // 🚫 Quitar una suerte del control (desde la tabla o la ficha)
@@ -744,7 +810,7 @@ q('labores').addEventListener('click', e => {
   const mk = t.closest('[data-lab-m]'); if (mk) { const [s, f, k, que] = mk.dataset.labM.split('|'); labMarcar(`${s}|${f}`, k, que); return; }
   if (t.closest('[data-lab-add]')) { labE.add = null; labAgregar(); return; }
   if (t.closest('[data-lab-excel]')) { labExcel(); return; }
-  if (t.closest('[data-lab-servidor]')) { labDesdeServidor(); return; }
+  if (t.closest('[data-lab-servidor]')) { labDesdeServidor(); labCanaDesdeServidor(); return; }
   if (t.closest('[data-lab-quitar]')) { if (confirm('¿Quitar el Excel de labores pendientes? Quedan solo las suertes cosechadas según el maestro (lo anotado en las fichas no se borra).')) modCambio(() => { delete DB.levante; }); return; }
   const lb = t.closest('[data-lab-labor]');
   const es = t.closest('[data-lab-est]'); if (es) { labE.estado = es.dataset.labEst; renderLabores(); return; }
@@ -785,7 +851,7 @@ function labExcel(){
     const hojaX = (filas, anchos) => { const ws = XLSX.utils.aoa_to_sheet(filas); if (anchos) ws['!cols'] = anchos.map(w => ({wch:w})); if (filas.length > 1) ws['!autofilter'] = {ref:XLSX.utils.encode_range({s:{r:0, c:0}, e:{r:filas.length - 1, c:filas[0].length - 1}})}; return ws; };
     const sino = v => v === 'si' ? 'Sí' : v === 'no' ? 'No' : '';
     const n2 = v => v === '' || v == null || isNaN(+v) ? '' : +(+v).toFixed(2);
-    const origen = o => o.fuente === 'reporte' ? (sn ? 'Excel labores pendientes' : 'Reporte de levante') : o.fuente === 'manual' ? 'Agregada a mano' : 'Maestro (cosechada, aún no en el Excel)';
+    const origen = o => o.fuente === 'reporte' ? (sn ? 'Excel labores pendientes' : 'Reporte de levante') : o.fuente === 'manual' ? 'Agregada a mano' : o.fuente === 'cana' ? 'Caña ingresada (báscula)' : 'Maestro (cosechada, aún no en el Excel)';
     // ── Labores: una fila por suerte ──
     const cab = ['Suerte', 'Hacienda', 'Zona', 'Zona agroecológica', 'Área (ha)', 'Parcial según Excel (ha)', 'Variedad', 'Corte', 'Fecha de corte (o siembra)', '¿Desde siembra?', 'Días desde el corte', 'Origen', 'Cierre'];
     LAB_LABORES.forEach(Lb => cab.push(`${Lb.n} · estado (${P[Lb.k][0]}–${P[Lb.k][1]} d)`, `${Lb.n} · ¿tiene?`, ...(Lb.bd ? [sn ? `${Lb.n} · Excel (S/N)` : `${Lb.n} · ha pendientes (reporte)`] : []),

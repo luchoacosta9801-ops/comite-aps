@@ -144,6 +144,28 @@ function Levante($ctx) {
   $res.Headers.Add('Cache-Control', 'no-store')
   $res.OutputStream.Write($bytes, 0, $bytes.Length)
 }
+# GET /api/cana: el Excel de caña ingresada (báscula) más reciente de Documents\OPERACIONES CAMPO - LEVANTE\Caña ingresada,
+# tal cual; la página lee solo suerte, fechas de cosecha, área, corte y zona. ?info=1: solo nombre y fecha. Nunca se sube a GitHub.
+$carpetaCana = Join-Path $carpetaLevante 'Caña ingresada'
+function Cana($ctx) {
+  $req = $ctx.Request; $res = $ctx.Response
+  $origen = $req.Headers['Origin']
+  if ($req.Headers['X-Comite'] -ne '1' -or ($origen -and $permitidos -notcontains $origen)) {
+    return Responder $res 403 @{ ok = $false; error = 'Origen no permitido' }
+  }
+  $f = Get-ChildItem -Path $carpetaCana -Filter '*.xls*' -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if (-not $f) { return Responder $res 404 @{ ok = $false; error = "No hay Excel de caña ingresada en $carpetaCana" } }
+  if ($req.QueryString['info']) { return Responder $res 200 @{ ok = $true; archivo = $f.Name; fecha = $f.LastWriteTime.ToString('s') } }
+  $tmp = [IO.Path]::GetTempFileName(); Copy-Item $f.FullName $tmp -Force
+  $bytes = [IO.File]::ReadAllBytes($tmp); Remove-Item $tmp -ErrorAction SilentlyContinue
+  $res.ContentType = 'application/octet-stream'
+  $res.Headers.Add('X-Archivo', [Uri]::EscapeDataString($f.Name))
+  $res.Headers.Add('X-Fecha', $f.LastWriteTime.ToString('s'))
+  $res.Headers.Add('Access-Control-Expose-Headers', 'X-Archivo, X-Fecha')
+  $res.Headers.Add('Cache-Control', 'no-store')
+  $res.OutputStream.Write($bytes, 0, $bytes.Length)
+}
 # POST /api/guardar-video: guarda el video institucional de la portada (lo graba _privado/video/componer.html)
 # Solo ese archivo, solo MP4 o WebM y hasta 60 MB.
 function GuardarVideo($ctx) {
@@ -188,6 +210,8 @@ while ($http.IsListening) {
       GuardarVideo $ctx
     } elseif ($ruta -eq 'api/levante') {
       Levante $ctx
+    } elseif ($ruta -eq 'api/cana') {
+      Cana $ctx
     } elseif ($ruta -eq 'api/freatico') {
       Freatico $ctx
     } elseif ($ruta -eq 'api/publicar' -and $ctx.Request.HttpMethod -eq 'POST') {
