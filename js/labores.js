@@ -351,7 +351,8 @@ function labRenderTabla(cont){
   const chip = s => { const E = LAB_EST[s.e]; return `<span class="lab-chip" style="color:${E.col};background:${E.bg}" title="${esc(s.t)}">${s.n || E.n}</span>`; };
   // Realizada parcial: debajo del estado van las hectáreas hechas (la columna Área sigue con el área de la suerte)
   const chipHa = (o, Lb) => { const s = labEstado(o, Lb), x = o.reg[Lb.k] || {};
-    return chip(s) + (s.e === 'hecha' && x.at === 'parcial' ? `<small class="lab-parc" title="Realizada parcial: ${msN(labHaReal(o, x), 2)} de ${msN(o.x.area, 2)} ha">${msN(labHaReal(o, x), 2)} ha</small>` : ''); };
+    // Pendiente que ya pasó su ventana de días (Parámetros): debajo, en pequeño, «atrasada»
+    return chip(s) + (s.e === 'vencida' ? `<small class="lab-atr" title="${esc(s.t)}">atrasada</small>` : '') + (s.e === 'hecha' && x.at === 'parcial' ? `<small class="lab-parc" title="Realizada parcial: ${msN(labHaReal(o, x), 2)} de ${msN(o.x.area, 2)} ha">${msN(labHaReal(o, x), 2)} ha</small>` : ''); };
   // En modo editor, cada labor lleva dos botones: Programada y Realizada (el activo va pintado; ninguno = pendiente,
   // con borde rojo). Tocar el activo lo quita. Fuera del modo editor se ve solo el estado.
   const dosBot = (o, Lb, conFechas) => { const s = labEstado(o, Lb), e = s.e, k = esc(o.key), r = o.reg[Lb.k] || {};

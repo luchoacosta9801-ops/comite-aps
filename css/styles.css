@@ -1753,3 +1753,4 @@ span.lab-desp{cursor:default}
 .lab-desp.on{border:1px solid #d97706;background:#fef3c7;color:#92400e}
 button.lab-desp:hover{border-color:#d97706;color:#92400e}
 #lab-desp.on{border-color:#d97706;background:#fffbeb}
+.lab-atr{display:block;margin-top:2px;font-size:9.5px;font-weight:700;color:#c2410c;letter-spacing:.2px}
