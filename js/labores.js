@@ -142,8 +142,12 @@ function labSuertes(conQuitadas){
   // registros no cambia), y las que no están entran como suertes en proceso (fuente 'cana', clave suerte|fecha inicio)
   // Misma cosecha: ±20 días, o ±20 días corrido un año (suertes agregadas con la fecha del corte anterior del maestro o con el año mal)
   const misma = (a, b) => [0, 365, -365].some(k => Math.abs(labDias(a, b) - k) <= 20);
+  // Fecha vieja (más de 200 días) en una suerte del Excel o agregada a mano, y el maestro trae un corte más reciente
+  // (de los últimos 200 días): es la cosecha actual con la fecha del corte anterior → se toma la del maestro (la clave no cambia)
+  out.forEach(o => { const m = porCod[o.x.s]; if (!m || !m.ultCorte || m.ultCorte <= o.x.ultCorte) return;
+    const dm = labDias(m.ultCorte, hoy); if (labDias(o.x.ultCorte, hoy) > 200 && dm >= 0 && dm <= 200) { o.fk = o.x.ultCorte; o.x.ultCorte = m.ultCorte; o.msFix = true; } });
   CA.forEach(c => { const o = out.find(y => y.x.s === c.s && (misma(y.x.ultCorte, c.f) || (c.ini && misma(y.x.ultCorte, c.ini))));
-    if (o) { if (o.x.ultCorte !== c.f) { o.fk = o.x.ultCorte; o.x.ultCorte = c.f; } o.cana = c; return; }
+    if (o) { if (o.x.ultCorte !== c.f) { o.fk = o.fk || o.x.ultCorte; o.x.ultCorte = c.f; } o.cana = c; return; }
     if (out.some(y => y.x.s === c.s && labDias(c.f, y.x.ultCorte) > 20)) return;   // el control ya trae una cosecha posterior
     const m = porCod[c.s] || {};
     out.push({x:{s:c.s, hac:m.hac || c.hac || '', zona:m.zona ?? c.z, area:c.a ?? m.area, variedad:m.variedad, nCorte:m.nCorte ?? c.nc, ultCorte:c.f, zonaAgro:m.zonaAgro},
@@ -152,7 +156,7 @@ function labSuertes(conQuitadas){
   ms.filter(x => x.ultCorte && x.estado !== 'PROCESO' && /^(CAÑA|SEMILLA)$/i.test(x.uso || '') && !renov.has(x.s + '|' + norm(x.hac)))
     .forEach(x => { const dd = labDias(x.ultCorte, hoy); if (dd < 0 || dd > P.dias) return;
       // Ya está en el reporte si trae esa suerte con un corte de la misma fecha o posterior (±10 días)
-      if (enExcel(x.s, x.ultCorte) || EX.some(f => f.s === x.s && labDias(x.ultCorte, f.f) >= -10) || out.some(y => y.cana && y.x.s === x.s && labDias(x.ultCorte, y.x.ultCorte) >= -10)) return;
+      if (enExcel(x.s, x.ultCorte) || EX.some(f => f.s === x.s && labDias(x.ultCorte, f.f) >= -10) || out.some(y => y.x.s === x.s && labDias(x.ultCorte, y.x.ultCorte) >= -10)) return;
       out.push({x:{s:x.s, hac:x.hac, zona:x.zona, area:x.area, variedad:x.variedad, nCorte:x.nCorte, ultCorte:x.ultCorte, zonaAgro:x.zonaAgro}, bd:null, fuente:'maestro', i:1e6}); });
   // Clave de los registros: suerte|fecha con que entró al control (fk si la fecha se actualizó con la caña ingresada);
   // si la suerte venía de la caña ingresada (clave suerte|inicio de cosecha) y ya tiene registros, se siguen usando
@@ -236,7 +240,7 @@ const LAB_PROM_DESDE = '2026-01-01';
 // trae corte de 2025, la suerte agregada a mano no cuenta aunque tenga otra fecha, p. ej. 3102-090). Solo en las
 // agregadas a mano: en las del Excel el maestro puede traer el corte anterior y la fecha buena es la del control
 function labCorteRef(o){
-  if (o.cana) return o.x.ultCorte;   // fecha de la báscula: es la buena
+  if (o.cana || o.msFix) return o.x.ultCorte;   // fecha de la báscula: es la buena
   let m = null; try { if (o.fuente === 'manual' && typeof msFilas === 'function') { const F = msFilas(); if (labCorteRef.F !== F) { labCorteRef.F = F; labCorteRef.m = new Map(F.filter(x => x.emp === 'RIOP').map(x => [x.s, x.ultCorte])); } m = labCorteRef.m.get(o.x.s); } } catch (e) {}
   return [o.x.ultCorte, m].filter(Boolean).sort()[0] || '';
 }
