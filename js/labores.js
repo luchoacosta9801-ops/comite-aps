@@ -311,6 +311,7 @@ function renderLabores(){
   labRenderTabla(cont);
   const tw1 = cont.querySelector('#lab-tabla .sim-tw'); if (tw1 && sc0 && mismo) { tw1.scrollTop = sc0[0]; tw1.scrollLeft = sc0[1]; }
   if (mismo && Math.abs(window.scrollY - wy0) > 2) window.scrollTo(0, wy0);
+  labSelBarra();
 }
 function labRenderTabla(cont){
   const B = labReporte(), ed = MODO_EDICION;
@@ -347,7 +348,7 @@ function labRenderTabla(cont){
   // Las de corte 2025 (en el control o, si son agregadas, en el maestro) inflan los días después de cosecha: van de últimas y en azul
   const viejaC = o => labCorteRef(o) < LAB_PROM_DESDE;
   const ord = [...L].sort((a, b) => (labE.orden === 'corte' || labE.orden === 'nuevas' ? viejaC(a) - viejaC(b) : 0) || (labE.orden === 'excel' ? (a.i ?? 1e6) - (b.i ?? 1e6) || b.dd - a.dd : labE.orden === 'hac' ? (a.x.hac + a.x.s).localeCompare(b.x.hac + b.x.s) : labE.orden === 'area' ? (b.x.area || 0) - (a.x.area || 0) : labE.orden === 'nuevas' ? a.dd - b.dd : b.dd - a.dd));
-  const trA = o => viejaC(o) ? '<tr class="lab-vieja" title="Fecha de corte de 2025 (en el maestro): sus días después de cosecha salen muy altos, no cuentan en el promedio y van al final de la lista">' : '<tr>';
+  const trA = o => `<tr data-lab-key="${esc(o.key)}" class="${viejaC(o) ? 'lab-vieja' : ''}${labSel.has(o.key) ? ' lab-sel' : ''}"${viejaC(o) ? ' title="Fecha de corte de 2025 (en el maestro): sus días después de cosecha salen muy altos, no cuentan en el promedio y van al final de la lista"' : ''}>`;
   const chip = s => { const E = LAB_EST[s.e]; return `<span class="lab-chip" style="color:${E.col};background:${E.bg}" title="${esc(s.t)}">${s.n || E.n}</span>`; };
   // Realizada parcial: debajo del estado van las hectáreas hechas (la columna Área sigue con el área de la suerte)
   const chipHa = (o, Lb) => { const s = labEstado(o, Lb), x = o.reg[Lb.k] || {};
@@ -639,6 +640,39 @@ function labMarcar(key, k, que){
   });
 }
 
+// ── Selección de varias suertes (Ctrl+clic / Shift+clic, como en Excel) ──
+// Con la selección: la ficha 📝 anota lo mismo en todas; Programada / Ejecutada y 📤 Enviar se aplican a todas
+const labSel = new Set(); let labSelUlt = null;
+function labSelClic(tr, rango){
+  const key = tr.dataset.labKey;
+  if (rango && labSelUlt) { const filas = [...tr.closest('tbody').querySelectorAll('tr[data-lab-key]')], i0 = filas.findIndex(f => f.dataset.labKey === labSelUlt), i1 = filas.indexOf(tr);
+    if (i0 >= 0) filas.slice(Math.min(i0, i1), Math.max(i0, i1) + 1).forEach(f => labSel.add(f.dataset.labKey)); else labSel.add(key); }
+  else if (labSel.has(key)) labSel.delete(key); else labSel.add(key);
+  labSelUlt = key;
+  document.querySelectorAll('#labores tr[data-lab-key]').forEach(f => f.classList.toggle('lab-sel', labSel.has(f.dataset.labKey)));
+  labSelBarra();
+}
+function labSelLimpiar(){ labSel.clear(); labSelUlt = null; document.querySelectorAll('#labores tr.lab-sel').forEach(f => f.classList.remove('lab-sel')); labSelBarra(); }
+function labSelBarra(){
+  let b = document.getElementById('lab-selbar');
+  if (!b) { b = document.createElement('div'); b.id = 'lab-selbar'; document.body.appendChild(b);
+    b.addEventListener('click', e => { const t = e.target;
+      if (t.closest('[data-sel-x]')) { labSelLimpiar(); return; }
+      if (t.closest('[data-sel-ficha]')) { const vivas = new Set(labSuertes().map(o => o.key)), K = [...labSel].filter(k => vivas.has(k)); if (!K.length) return;
+        labE.multi = K; labFicha(K[0]); return; }
+      if (t.closest('[data-sel-env]')) { const Ls = labSelLb(); [...labSel].forEach(k => labEnviar(k, Ls ? Ls.k : null)); } }); }
+  // La selección vale solo en modo editor y para suertes que siguen en el control
+  if (!MODO_EDICION || !labSel.size || location.hash !== '#labores') { b.innerHTML = ''; return; }
+  const T = labSuertes().filter(o => labSel.has(o.key)), ha = sum(T, o => +o.x.area || 0);
+  b.innerHTML = `<div class="lab-selbar"><b>✓ ${labSel.size} suerte${labSel.size === 1 ? '' : 's'} seleccionada${labSel.size === 1 ? '' : 's'}</b> <span>${msN(ha, 2)} ha</span>
+    <button type="button" data-sel-ficha title="Abre la ficha: lo que anotes (contratista, implemento, producto, fechas…) queda igual en todas">📝 Ficha para todas</button>
+    <button type="button" data-sel-env title="Envía todas a la programación semanal">📤 Enviar todas</button>
+    <button type="button" class="x" data-sel-x title="Quitar la selección (Esc)">✕</button>
+    <small>Ctrl+clic agrega o quita · Shift+clic selecciona un rango · Programada / Ejecutada en una seleccionada se aplica a todas</small></div>`;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !labE.ficha && labSel.size && !document.querySelector('#lab-pg .ms-fondo')) labSelLimpiar(); });
+window.addEventListener('hashchange', () => labSelBarra());
+
 // ── Ficha de labores de una suerte (📝): roturación y fertilización ──
 // Se dibuja en su propio contenedor (fuera de #labores) para que no se cierre al guardar; la tabla se redibuja al cerrar.
 const labFichaEl = () => { let el = document.getElementById('lab-ficha'); if (!el) { el = document.createElement('div'); el.id = 'lab-ficha'; document.body.appendChild(el); } return el; };
@@ -671,7 +705,8 @@ function labFicha(key){
   // Contratista: lista fija (LAB_CONTR) + «Otro…» que abre un campo para escribirlo
   // Con reparto por contratista, el contratista y el área se anotan en el bloque «Reparto por contratista»
   const conRep = x => (x.tiene === 'si' || !!x.r) && Array.isArray(x.rep);
-  const rep = (k, x) => { if (!(x.tiene === 'si' || x.r)) return '';
+  const multi = labE.multi && labE.multi.length > 1 ? labE.multi : null;
+  const rep = (k, x) => { if (multi || !(x.tiene === 'si' || x.r)) return '';
     if (!Array.isArray(x.rep)) return ed ? `<div class="lf-rep-add"><button type="button" class="plegar-todo" data-lfr-ini="${k}">👥 La hicieron varios contratistas: repartir el área</button></div>` : '';
     const R = x.rep, tot = sum(R, p => +p.ha || 0), ar = +o.x.area || 0;
     // Implemento (roturación) o producto (fertilización) de cada parte: los parciales suelen hacerse con implementos distintos
@@ -712,6 +747,7 @@ function labFicha(key){
       <button type="button" class="ms-x" data-lf-cerrar title="Cerrar (Esc)">✕</button></div>
     <div class="ms-cuerpo">
       ${ed ? '' : '<div class="meta lf-ayuda">Solo lectura: para anotar, entra en modo editor.</div>'}
+      ${multi ? `<div class="lf-multi">✏️ <b>Lo que anotes aquí se aplica a las ${multi.length} suertes seleccionadas:</b> ${multi.map(k => esc(k.split('|')[0])).join(' · ')}<small>Se ven los datos de ${esc(o.x.s)}; cada cambio se copia igual a todas.</small></div>` : ''}
       <div class="lf-sec" style="--c:#2a78d6"><div class="lf-h">🚜 Roturación ${estado('rotur')} ${exc('rotur')}</div>
         <div class="lf-q">¿Única roturación? ${seg('rotur', 'unica', unica, [['si', 'Sí (subesca o triple)'], ['no', 'No (1ra y 2da)'], ['nr', 'No se rotura']])}</div>
         ${unica === 'si' || unica === 'no' ? `<div class="lf-q">¿Tiene ${unica === 'si' ? 'la roturación' : 'la 1ra roturación'}? ${seg('rotur', 'tiene', rot.tiene, SINO)}</div>` : ''}
@@ -724,21 +760,21 @@ function labFicha(key){
           <label>Dosis${txt('fert', 'dosis', fer.dosis, 'Ej.: 6 bultos/ha')}</label>${fecha('fert', fer)}</div>${rep('fert', fer)}</div>
       <div class="lf-sec" style="--c:#64748b"><div class="lf-h">📝 Observaciones</div>
         <textarea ${dis} data-lft="nota|obs" rows="2" placeholder="Notas de la suerte">${esc(nota.obs || '')}</textarea></div>
-      ${(() => { const ci = o.cierre, comp = labTodoHecho(o);
+      ${multi ? '' : (() => { const ci = o.cierre, comp = labTodoHecho(o);
         return `<div class="lf-sec" style="--c:#475569"><div class="lf-h">🔒 Cierre de la suerte <span class="lab-chip" style="${ci ? 'color:#334155;background:#e2e8f0' : 'color:#b45309;background:#fef3c7'}">${ci ? 'Cerrada' : 'En proceso'}</span></div>
           <div class="meta lf-ayuda">${ci ? `${esc(ci.t)}. Ya no suma en el área en proceso.` : comp ? (o.x.par && LAB_LABORES.every(Lb => (o.reg[Lb.k] || {}).at !== 'parcial') ? `Las labores están realizadas, pero el Excel marca esta suerte como <b>parcial (${msN(o.x.par, 2)} ha)</b>. Revisa que la fertilización cubra toda el área y ciérrala.` : 'Las labores están realizadas, pero alguna es parcial. Si ya no se va a completar, ciérrala.') : 'Se cierra sola cuando la 1ra y 2da roturación y la fertilización estén realizadas en el 100 % del área.'}</div>
           ${ed ? `<button type="button" class="plegar-todo" data-lf-cierre="${ci ? 'abrir' : 'cerrar'}">${ci ? '🔓 Reabrir (vuelve a sumar en proceso)' : '🔒 Cerrar suerte ya'}</button> <button type="button" class="plegar-todo" data-lf-quitarctrl title="No se le van a hacer labores: sale del control sin contarla como cerrada">🚫 Quitar del control</button>` : ''}</div>`; })()}
       <div class="meta lf-ayuda">Lo que respondas aquí manda sobre el Excel. ${ed ? 'Se guarda solo; recuerda 🚀 Publicar.' : ''}</div>
-      ${ed && o.fuente === 'manual' ? `<div class="lf-quitar"><button type="button" class="plegar-todo" data-lf-quitar="${esc(o.x.s)}|${esc(o.x.ultCorte)}">🗑 Quitar esta suerte agregada</button></div>` : ''}
+      ${ed && !multi && o.fuente === 'manual' ? `<div class="lf-quitar"><button type="button" class="plegar-todo" data-lf-quitar="${esc(o.x.s)}|${esc(o.x.ultCorte)}">🗑 Quitar esta suerte agregada</button></div>` : ''}
     </div></div>${dl('contr')}${dl('impl')}${dl('prod')}</div>`;
   // Al redibujar por un cambio, se vuelve a la misma altura de la ficha (antes saltaba al comienzo)
   if (sc) { const c = el.querySelector('.ms-cuerpo'); if (c) c.scrollTop = sc; }
 }
-function labFichaCerrar(){ labFichaEl().innerHTML = ''; labE.ficha = null; if (labE.sucio) { labE.sucio = false; renderVista(); } }
+function labFichaCerrar(){ labFichaEl().innerHTML = ''; labE.ficha = null; labE.multi = null; if (labE.sucio) { labE.sucio = false; renderVista(); } }
 // Guarda un dato de la ficha sin redibujar la página (se redibuja al cerrar)
 function labFichaGuardar(k, campo, valor, redibujar){
   if (!MODO_EDICION || !labE.ficha) return;
-  labSet(labE.ficha, k, campo, valor); save(); renderEstadoEdicion(); labE.sucio = true;
+  (labE.multi || [labE.ficha]).forEach(key => labSet(key, k, campo, valor)); save(); renderEstadoEdicion(); labE.sucio = true;
   if (redibujar) labFicha(labE.ficha);
 }
 // Guarda el reparto por contratista: con 2 o más filas queda x.rep (contr = el primero, at/ha = la suma);
@@ -806,13 +842,17 @@ function labLimpiar(D){
 }
 q('labores').addEventListener('click', e => {
   const t = e.target;
+  // Selección como en Excel: Ctrl+clic agrega o quita una suerte; Shift+clic, todas las de en medio
+  const trS = t.closest('tr[data-lab-key]');
+  if (trS && MODO_EDICION && (e.ctrlKey || e.metaKey || e.shiftKey) && !t.closest('input,select,textarea')) { e.preventDefault(); labSelClic(trS, e.shiftKey); return; }
   const ir = t.closest('[data-ir]'); if (ir) { irA(ir.dataset.ir); return; }
   const fi = t.closest('[data-lab-ficha]'); if (fi) { e.preventDefault(); labFicha(fi.dataset.labFicha); return; }
   if (t.closest('[data-lab-ind]')) { labIndicadores(); return; }
   if (t.closest('[data-lab-rp]')) { labRealizado(); return; }
   if (t.closest('[data-lab-ab]')) { labAbono(); return; }
   if (t.closest('[data-lab-pg]')) { labProgramacion(); return; }
-  const env = t.closest('[data-lab-env]'); if (env) { const Ls = labSelLb(); labEnviar(env.dataset.labEnv, Ls ? Ls.k : null); return; }
+  const env = t.closest('[data-lab-env]'); if (env) { const Ls = labSelLb(), k0 = env.dataset.labEnv;
+    (labSel.size > 1 && labSel.has(k0) ? [...labSel] : [k0]).forEach(k => labEnviar(k, Ls ? Ls.k : null)); return; }
   // 🚫 Quitar del control (no se le van a hacer labores): sale de la tabla, conteos, indicadores y de la programación
   // pendiente; queda en «🚫 Quitadas» con fecha y motivo, y ↩ Devolver la regresa con todo lo que tenía anotado
   const qt = t.closest('[data-lab-quitar]');
@@ -831,7 +871,14 @@ q('labores').addEventListener('click', e => {
 ¿Cerrarla de todos modos? Deja de sumar en el área en proceso (se puede reabrir con 🔓).`)) return;
     modCambio(() => labCerrarSet(`${s}|${f}`, que));
     toast(que === 'cerrar' ? `🔒 ${s} cerrada: ya no suma en proceso · recuerda 🚀 Publicar` : `🔓 ${s} reabierta · recuerda 🚀 Publicar`); return; }
-  const mk = t.closest('[data-lab-m]'); if (mk) { const [s, f, k, que] = mk.dataset.labM.split('|'); labMarcar(`${s}|${f}`, k, que); return; }
+  const mk = t.closest('[data-lab-m]'); if (mk) { const [s, f, k, que] = mk.dataset.labM.split('|'), key = `${s}|${f}`;
+    // En una suerte seleccionada, Programada / Ejecutada se aplica a todas las seleccionadas
+    if (labSel.size > 1 && labSel.has(key)) { const Lb = LAB_LABORES.find(x => x.k === k), act = o => { const e2 = labEstado(o, Lb).e; return que === 'p' ? e2 === 'programada' || e2 === 'atrasada' : e2 === 'hecha'; };
+      const T = labSuertes(), o0 = T.find(y => y.key === key), a0 = o0 && act(o0);
+      const A = T.filter(o => labSel.has(o.key) && labEstado(o, Lb).e !== 'noaplica' && act(o) === a0);
+      A.forEach(o => labMarcar(o.key, k, que));
+      toast(`✓ ${Lb.n}: ${a0 ? 'se quitó' : que === 'p' ? 'programada' : 'ejecutada'} en ${A.length} suertes seleccionadas · recuerda 🚀 Publicar`); return; }
+    labMarcar(key, k, que); return; }
   if (t.closest('[data-lab-add]')) { labE.add = null; labAgregar(); return; }
   if (t.closest('[data-lab-excel]')) { labExcel(); return; }
   if (t.closest('[data-lab-servidor]')) { labDesdeServidor(); labCanaDesdeServidor(); return; }

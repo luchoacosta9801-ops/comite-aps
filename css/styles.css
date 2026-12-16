@@ -1764,3 +1764,13 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 .pg-rot em{font-style:normal;font-weight:600;font-size:9px;opacity:.85}
 .pg-rot.si{background:#dcfce7;color:#15803d}
 .pg-rot.no{background:#fff7ed;color:#c2410c}
+/* Control labores: selección de varias suertes (Ctrl+clic) */
+#labores tr.lab-sel > td{background:#dbeafe !important}
+#labores tr.lab-sel > td:first-child{box-shadow:inset 4px 0 0 #2563eb}
+.lab-selbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;max-width:min(860px,94vw);padding:10px 16px;border-radius:14px;background:#1e3a8a;color:#fff;box-shadow:0 10px 30px rgba(15,23,42,.35);font-size:13px}
+.lab-selbar span{opacity:.8}
+.lab-selbar button{border:0;border-radius:9px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer;background:#fff;color:#1e3a8a}
+.lab-selbar button.x{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
+.lab-selbar small{flex-basis:100%;font-size:10.5px;opacity:.75}
+.lf-multi{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;font-size:12.5px;line-height:1.45}
+.lf-multi small{display:block;margin-top:3px;color:#475569}
