@@ -1759,3 +1759,8 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 .aps-fecha.on{border:1px solid #16a34a;background:#f0fdf4;color:#15803d;font-weight:700}
 .aps-fok{font-size:10px;font-weight:700;color:#15803d}
 .aps-fhist{display:block;margin-top:2px;font-size:8.5px;color:var(--muted);white-space:normal;max-width:220px}
+/* Programación: roturación completa en suertes de fertilización */
+.pg-rot{display:inline-flex;flex-direction:column;margin-top:4px;padding:2px 7px;border-radius:7px;font-size:10px;font-weight:700;line-height:1.3}
+.pg-rot em{font-style:normal;font-weight:600;font-size:9px;opacity:.85}
+.pg-rot.si{background:#dcfce7;color:#15803d}
+.pg-rot.no{background:#fff7ed;color:#c2410c}

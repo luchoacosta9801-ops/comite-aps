@@ -1080,13 +1080,22 @@ const labPgOrdenContr = c => c === 'Sin asignar' ? 99 : LAB_CONTR.includes(c) ? 
 const labPgHacZona = r => { const o = labPgPorKey().get(r.key); return {hac:(o ? o.x.hac : r.hac) || '', z:o ? o.x.zona : r.z}; };
 let labPgMapa = null;
 const labPgPorKey = () => labPgMapa || (labPgMapa = new Map(labSuertes().map(o => [o.key, o])));   // se rehace en cada dibujo (labPgMapa = null)
+// Roturación de la suerte (1ra y 2da) para la programación: completa si las dos están hechas o no aplican
+function labRotInfo(o){
+  if (!o) return null;
+  const E = LAB_LABORES.filter(L => L.k !== 'fert').map(L => ({L, s:labEstado(o, L)})), ok = s => s.e === 'hecha' || s.e === 'noaplica';
+  return {comp:E.every(x => ok(x.s)), E};
+}
+let labPgRotMapa = null;
+const labPgRot = r => { if (!labPgRotMapa) labPgRotMapa = new Map(labSuertes().map(o => [o.key, o])); return labRotInfo(labPgRotMapa.get(r.key)); };
 const labPgFiltrar = (F, sinSec) => { const t = norm(labE.pgTxt || '');
   return F.filter(r => { const hz = labPgHacZona(r);
     return (sinSec || !labE.pgSec || LAB_PG_SEC.find(S => S.k === labE.pgSec).labs.includes(r.lab)) && (!labE.pgContr || (r.contr || 'Sin asignar') === labE.pgContr)
       && (!labE.pgHac || hz.hac === labE.pgHac) && (!labE.pgZona || String(hz.z) === labE.pgZona)
       && (!labE.pgDia || (labE.pgDia === 'sin' ? !r.dia : r.dia === labE.pgDia)) && (!labE.pgOk || (labE.pgOk === 'ok' ? !!r.ok : !r.ok))
+      && (!labE.pgRot || (() => { const ri = labPgRot(r); return ri && (labE.pgRot === 'si' ? ri.comp : !ri.comp); })())
       && (!t || norm(`${r.s} ${hz.hac} ${r.contr || ''} ${r.impl || ''} ${r.prod || ''} ${r.obs || ''}`).includes(t)); }); };
-const labPgHayFiltro = () => !!(labE.pgContr || labE.pgHac || labE.pgZona || labE.pgDia || labE.pgOk || labE.pgTxt);
+const labPgHayFiltro = () => !!(labE.pgContr || labE.pgHac || labE.pgZona || labE.pgDia || labE.pgOk || labE.pgRot || labE.pgTxt);
 // Grupos: sección (roturación / fertilización) → contratista (lista fija primero, otros, «Sin asignar» al final) → filas por día
 function labPgGrupos(F){
   return LAB_PG_SEC.map(S => { const R = F.filter(r => S.labs.includes(r.lab)), m = {};
@@ -1096,7 +1105,7 @@ function labPgGrupos(F){
 }
 function labProgramacion(){
   const el = (() => { let e = document.getElementById('lab-pg'); if (!e) { e = document.createElement('div'); e.id = 'lab-pg'; document.body.appendChild(e); labPgEventos(e); } return e; })();
-  labPgMapa = null;
+  labPgMapa = null; labPgRotMapa = null;
   const ed = MODO_EDICION, dis = ed ? '' : 'disabled', w = labPgSemana(), dom = labMas(w, 6), F = labProg()[w] || [];
   const T = labSuertes(), porKey = new Map(T.map(o => [o.key, o]));
   // Filas enviadas antes: si les falta contratista, implemento o producto y la ficha ya los tiene (tentativos), se traen
@@ -1111,12 +1120,16 @@ function labProgramacion(){
   const opt = (v, t, s) => `<option value="${esc(v)}" ${s === v ? 'selected' : ''}>${esc(t)}</option>`;
   const contrSel = r => { const otro = r.contr && !LAB_CONTR.includes(r.contr);
     return `<select ${dis} data-pg="${r.id}|contr">${opt('', '— Contratista —', r.contr || '')}${LAB_CONTR.map(c => opt(c, c, r.contr)).join('')}${opt('__otro', 'Otro…', otro || (labE.pgOtro || {})[r.id] ? '__otro' : '')}</select>${otro || (labE.pgOtro || {})[r.id] ? `<input type="text" ${dis} data-pg="${r.id}|contrTxt" value="${esc(otro ? r.contr : '')}" placeholder="Escribe el contratista" list="lf-dl-contr">` : ''}`; };
+  // En fertilización: ¿la suerte ya tiene la roturación completa (1ra y 2da)?
+  const rotBadge = o => { const ri = labRotInfo(o); if (!ri) return '';
+    const det = ri.E.map(x => `${x.L.c} ${x.s.e === 'hecha' ? '✓' : x.s.e === 'noaplica' ? '—' : '✗'}`).join(' · '), tit = ri.E.map(x => `${x.L.n}: ${x.s.t || LAB_EST[x.s.e]?.n || x.s.e}`).join('\n');
+    return `<span class="pg-rot ${ri.comp ? 'si' : 'no'}" title="${esc(tit)}">🚜 ${ri.comp ? 'Roturación completa' : 'Falta roturación'}<em>${esc(det)}</em></span>`; };
   const fila = (r, i) => { const o = porKey.get(r.key), Lb = LAB_LABORES.find(L => L.k === r.lab) || LAB_LABORES[0], area = o ? o.x.area : null;
     const queCampo = r.lab === 'fert' ? `<input type="text" ${dis} data-pg="${r.id}|prod" value="${esc(r.prod || '')}" placeholder="Producto o mezcla" list="lf-dl-prod">`
       : `<select ${dis} data-pg="${r.id}|impl">${opt('', '— Implemento —', r.impl || '')}${LAB_IMPL.map(x => opt(x, x, r.impl)).join('')}${r.impl && !LAB_IMPL.includes(r.impl) ? opt(r.impl, r.impl, r.impl) : ''}</select>`;
     return `<tr class="${r.ok ? 'pg-ok' : ''}" style="--c:${Lb.col}">
       <td class="pg-n">${i + 1}</td>
-      <td class="pg-s"><b>${esc(r.s)}</b><small>${esc(msHacN(o ? o.x.hac : r.hac) || '')}${(o ? o.x.zona : r.z) != null ? ` · Z${esc(o ? o.x.zona : r.z)}` : ''}${area ? ` · ${msN(area, 2)} ha` : ''}${o ? ` · ${o.dd} d` : ''}</small></td>
+      <td class="pg-s"><b>${esc(r.s)}</b><small>${esc(msHacN(o ? o.x.hac : r.hac) || '')}${(o ? o.x.zona : r.z) != null ? ` · Z${esc(o ? o.x.zona : r.z)}` : ''}${area ? ` · ${msN(area, 2)} ha` : ''}${o ? ` · ${o.dd} d` : ''}</small>${r.lab === 'fert' ? rotBadge(o) : ''}</td>
       <td data-l="Labor"><select ${dis} data-pg="${r.id}|lab" class="pg-lab">${LAB_LABORES.map(L => opt(L.k, `${L.ico} ${L.n}`, r.lab)).join('')}</select></td>
       <td data-l="Día"><select ${dis} data-pg="${r.id}|dia">${opt('', '— Día —', r.dia || '')}${DIAS.map((d, j) => { const f = labMas(w, j); return opt(f, `${d} ${+f.slice(8)}`, r.dia); }).join('')}</select></td>
       <td class="pg-c" data-l="Contratista">${contrSel(r)}</td>
@@ -1142,6 +1155,7 @@ function labProgramacion(){
       <select data-pg-f="pgZona" title="Zona">${opt('', 'Todas las zonas', labE.pgZona || '')}${zonasSemana.map(z => opt(z, 'Zona ' + z, labE.pgZona || '')).join('')}</select>
       <select data-pg-f="pgDia" title="Día">${opt('', 'Todos los días', labE.pgDia || '')}${DIAS.map((d, j) => { const f = labMas(w, j); return opt(f, `${d} ${+f.slice(8)}`, labE.pgDia || ''); }).join('')}${opt('sin', 'Sin día', labE.pgDia || '')}</select>
       <select data-pg-f="pgOk" title="Estado">${opt('', 'Pendientes y realizadas', labE.pgOk || '')}${opt('pend', 'Solo pendientes', labE.pgOk || '')}${opt('ok', 'Solo realizadas', labE.pgOk || '')}</select>
+      ${Fs.some(r => r.lab === 'fert') ? `<select data-pg-f="pgRot" title="Roturación de la suerte (1ra y 2da)" class="${labE.pgRot ? 'on' : ''}">${opt('', 'Roturación: todas', labE.pgRot || '')}${opt('si', `🚜 Roturación completa (${Fs.filter(r => r.lab === 'fert' && (labPgRot(r) || {}).comp).length})`, labE.pgRot || '')}${opt('no', `Falta roturación (${Fs.filter(r => r.lab === 'fert' && labPgRot(r) && !labPgRot(r).comp).length})`, labE.pgRot || '')}</select>` : ''}
       <input type="search" id="pg-txt" class="pg-buscar" placeholder="Buscar suerte, hacienda, contratista…" value="${esc(labE.pgTxt || '')}">
       ${labPgHayFiltro() ? '<button type="button" class="plegar-todo" data-pg-limpiar>✕ Quitar filtros</button>' : ''}
       ${Fv.length !== F.length ? `<span class="meta">Mostrando ${Fv.length} de ${F.length} · ${msN(suma(Fv), 1)} ha</span>` : ''}</div>` : '';
@@ -1193,7 +1207,7 @@ function labPgEventos(e){
     if (t.matches('[data-pg-cerrar]') || t.closest('.ms-x')) { labPgCerrar(); return; }
     const s = t.closest('[data-pg-sem]'); if (s) { const v = s.dataset.pgSem; labE.sem = v === 'hoy' ? labLunes(labHoy()) : labMas(labPgSemana(), +v); labE.pgOtro = {}; labE.pgDia = ''; labE.sucio = true; labProgramacion(); return; }
     const sc = t.closest('[data-pg-sec]'); if (sc) { labE.pgSec = sc.dataset.pgSec; labProgramacion(); return; }
-    if (t.closest('[data-pg-limpiar]')) { ['pgContr', 'pgHac', 'pgZona', 'pgDia', 'pgOk', 'pgTxt'].forEach(k => { labE[k] = ''; }); labProgramacion(); return; }
+    if (t.closest('[data-pg-limpiar]')) { ['pgContr', 'pgHac', 'pgZona', 'pgDia', 'pgOk', 'pgRot', 'pgTxt'].forEach(k => { labE[k] = ''; }); labProgramacion(); return; }
     if (t.closest('[data-pg-xl]')) { labPgExcel(); return; }
     if (t.closest('[data-pg-imp]')) { labPgImprimir(); return; }
     if (!MODO_EDICION) return;
