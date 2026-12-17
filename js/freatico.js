@@ -742,7 +742,8 @@ function frFuenteHTML(){
         <small class="meta">Las fechas mal escritas en el Excel se corrigen solas según el orden de las columnas y las fechas de campaña. Conviene corregirlas también en el Excel.</small></details>` : ''}</div>
     <div class="fr-f-btns">${MODO_EDICION ? `
       <button type="button" class="mbtn" data-fr-act title="Toma el Excel más reciente de Documentos\\SIG\\LECTURA NIVEL FREATICO">📥 Cargar último Excel de la carpeta</button>
-      <label class="mbtn mbtn-ghost" title="Elegir un Excel de niveles freáticos de cualquier carpeta (se lee aquí mismo, sin servidor)">📂 Elegir Excel…<input type="file" id="fr-archivo" accept=".xlsx,.xlsm" hidden></label>` : ''}
+      <label class="mbtn mbtn-ghost" title="Elegir un Excel de niveles freáticos de cualquier carpeta (se lee aquí mismo, sin servidor)">📂 Elegir Excel…<input type="file" id="fr-archivo" accept=".xlsx,.xlsm" hidden></label>
+      <label class="mbtn mbtn-ghost fr-llbtn2" title="Excel o CSV de lluvias (Hacienda, Fecha y Lluvia en mm; también el Reporte de lluvias por pluviómetro o el Ponderado de Precipitaciones). Lo nuevo se suma a lo ya cargado.">💧 ${frLluvias() ? 'Agregar' : 'Cargar'} Excel de lluvias<input type="file" class="fr-lluvias-in" accept=".xlsx,.xls,.xlsm,.csv" hidden></label>` : ''}
       ${F ? `<button type="button" class="mbtn mbtn-ghost" data-fr-base title="Excel con todas las lecturas históricas de todos los pozos">⬇ Descargar base de datos (Excel)</button>` : ''}</div>
   </div>`;
 }

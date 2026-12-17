@@ -484,7 +484,7 @@ const IV = (() => {
   // Lluvias: por período (últimos N días, un mes, un año) y por hacienda o zona
   function lluviaTxt(t){
     const L = typeof frLluvias === 'function' && frLluvias();
-    if (!L) return `Aún no hay base de lluvias cargada. En <b>💧 Niveles freáticos</b> (modo editor) está la fila <b>💧 Lluvia → 📥 Cargar base de lluvias por hacienda</b>.${ir('freat', 'Abrir niveles freáticos')}`;
+    if (!L) return `Aún no hay base de lluvias cargada. En <b>💧 Niveles freáticos</b> (modo editor) está el botón <b>💧 Cargar Excel de lluvias</b>, junto a los de cargar el Excel de niveles (también en la fila 💧 Lluvia de los filtros). Lo puede usar quien tenga permiso de editor del panel Niveles freáticos.${ir('freat', 'Abrir niveles freáticos')}`;
     const base = frDia(L.ini), ult = base + frLargoLluvias(L) - 1;
     const hg = hacGeoEn(t), z = zonaEn(t), mes = mesEnTxt(t), anio = anioEnTxt(t);
     let d1, d2, per;

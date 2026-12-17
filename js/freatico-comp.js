@@ -423,4 +423,4 @@ q('freaticos').addEventListener('click', e => {
   if (t.closest('[data-fr-plantilla]')) { frPlantillaLluvias(); return; }
   if (t.closest('[data-fr-sin-lluvias]')) { if (confirm('¿Quitar los datos de lluvia del panel?')) { frE.evolFechas = ''; modCambio(() => { DB.lluvias = null; }); } }
 });
-q('freaticos').addEventListener('change', e => { if (e.target.id === 'fr-lluvias') { frCargarLluvias(e.target.files[0]); e.target.value = ''; } });
+q('freaticos').addEventListener('change', e => { if (e.target.id === 'fr-lluvias' || e.target.classList.contains('fr-lluvias-in')) { frCargarLluvias(e.target.files[0]); e.target.value = ''; } });
