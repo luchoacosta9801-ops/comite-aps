@@ -160,3 +160,4 @@ eddidrica.shp, NOM1_DRENA); rios = reddidrica, canales = «canales de riego y dr
 - Selección múltiple en Control labores (16 dic 2026): labSel (Set de keys), Ctrl/Shift+clic en tr[data-lab-key], barra #lab-selbar; labE.multi = keys → labFichaGuardar aplica a todas (sin reparto ni cierre en la ficha múltiple); Programada/Ejecutada y Enviar se aplican a la selección.
 - Niveles freáticos (17 dic 2026): botón «💧 Cargar Excel de lluvias» (.fr-lluvias-in) junto a los de niveles en frFuenteHTML; el panel 'freat' ya incluye el módulo lluvias (acceso.js y worker).
 - Control labores (21 dic 2026): filtro de arriba labE.cos ('' | 'cos' | 'enc') con labEnCos (enCosecha o cana.est 'I'); T = labSuertes().filter(labCosPasa) en labRenderTabla, así afecta KPI, pills y tabla.
+- Control labores (21 dic 2026): el tablero de avance (lab-flash) tambien sale con «Roturacion» (1ra + 2da sumadas, por pasadas).

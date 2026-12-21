@@ -432,6 +432,16 @@ function labRenderTabla(cont){
           <button type="button" class="lx-n lx-pe" data-lab-est="pend" title="Ver las suertes pendientes"><span>Pendiente</span><b>${msN(f.hp, 1)} ha</b><small>${f.Pn.length} suertes${f.v ? ` · ${f.v} vencidas` : ''}</small></button>
           <div class="lx-n lx-ok"><span>Realizado</span><b>${msN(f.hr, 1)} ha</b><small>${f.H.length} suertes</small></div>
           <div class="lx-pie">${f.pr} programadas${f.S.length ? ` · ${f.S.length} sin dato (${msN(f.hs, 1)} ha)` : ''}</div></div></div>`; }
+    // «Roturación» (1ra + 2da juntas, la única cuenta como 1ra): suma las hectáreas de las dos pasadas
+    if (labE.labor === 'rot') { const F = labSelLabs('rot').map(flashDe), S = k => sum(F, f => f[k]), n = k => sum(F, f => f[k].length);
+      const hr = S('hr'), hp = S('hp'), hs = S('hs'), pct = hr + hp + hs ? hr / (hr + hp + hs) * 100 : 0, v = S('v'), pr = S('pr'), col = LAB_SEL_EXTRA.rot.col;
+      const det = F.map(f => `${f.Lb.c}: ${msN(f.hp, 1)} ha pend. · ${msN(f.hr, 1)} ha realiz.`).join(' · ');
+      return `<div class="lab-flash" style="--c:${col}" title="${esc(`Roturación (1ra + 2da)${dondeF ? ' · ' + dondeF : ''}: ${msN(hr, 1)} ha realizadas y ${msN(hp, 1)} ha pendientes, sumando las dos pasadas (incluye las cerradas en lo realizado).\n${det}`)}">
+        <div class="lx-dona" style="--p:${pct.toFixed(1)}"><span><b>${msN(pct, 0)}%</b><small>avance</small></span></div>
+        <div class="lx-nums"><div class="lx-t">🚜 Roturación <small>· 1ra + 2da${dondeF ? ' · ' + esc(dondeF) : ''}</small></div>
+          <button type="button" class="lx-n lx-pe" data-lab-est="pend" title="Ver las suertes pendientes"><span>Pendiente</span><b>${msN(hp, 1)} ha</b><small>${n('Pn')} pasadas${v ? ` · ${v} vencidas` : ''}</small></button>
+          <div class="lx-n lx-ok"><span>Realizado</span><b>${msN(hr, 1)} ha</b><small>${n('H')} pasadas</small></div>
+          <div class="lx-pie">${F.map(f => `${f.Lb.c} ${msN(f.hp, 0)} ha pend.`).join(' · ')}${pr ? ` · ${pr} programadas` : ''}</div></div></div>`; }
     return '<div class="lab-flash lx-vacio" aria-hidden="true"></div>'; })();   // sin labor elegida: espacio reservado (el general está en 📊 Indicadores)
   // De dónde salen los datos: solo en el globo del título (para no llenar la página de texto)
   const origen = !B ? 'Sin Excel de labores pendientes cargado'
