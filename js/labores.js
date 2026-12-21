@@ -287,7 +287,9 @@ const labDespajada = o => ((o.reg.desp || {}).s === 'si');
 // Suertes que se están cosechando ahora (Excel de caña ingresada: termina después de hoy o estado I)
 const labEnCos = o => !!(o.enCosecha || (o.cana && o.cana.est === 'I'));
 // Filtro de arriba: '' = cosechadas + en cosecha · 'cos' = solo cosechadas · 'enc' = solo en cosecha (afecta todo el panel)
-const labCosPasa = o => !labE.cos || (labE.cos === 'enc' ? labEnCos(o) : !labEnCos(o));
+// 'sin7' = cosechadas hace 7 días o más que todavía no tienen ninguna labor realizada
+const labSinLabor7 = o => !labEnCos(o) && o.dd >= 7 && !LAB_LABORES.some(L => labEstado(o, L).e === 'hecha');
+const labCosPasa = o => !labE.cos || (labE.cos === 'enc' ? labEnCos(o) : labE.cos === 'sin7' ? labSinLabor7(o) : !labEnCos(o));
 const labDespPasa = o => !labE.desp || (labE.desp === 'si' ? labDespajada(o) : !labDespajada(o));
 function labFiltradas(T){
   const t = norm(labE.txt), Lb = labSelLb(), est = labE.estado, cer = est === 'cerrada';
@@ -325,7 +327,7 @@ function labRenderTabla(cont){
   const T0 = labSuertes(), P = labPar(), T = T0.filter(labCosPasa), L = labFiltradas(verQ ? TQ : T), hoy = labHoy(), M = maestroSuertes();
   // Selector de arriba: cosechadas + en cosecha / solo cosechadas / solo en cosecha (con suertes y área en proceso de cada una)
   const enProc = A => A.filter(o => !o.cierre), cosCue = f => { const A = enProc(T0.filter(f)); return `${A.length} · ${msN(sum(A, o => o.x.area || 0), 0)} ha`; };
-  const cosSel = `<div class="lab-cos" title="Suertes del control según la cosecha (Excel de caña ingresada). Cambia todo el panel: recuadros, botones y tabla.">${[['', '🌾 Cosechadas + en cosecha', o => true], ['cos', '✅ Solo cosechadas', o => !labEnCos(o)], ['enc', '🚛 Solo en cosecha', labEnCos]].map(([v, t, f]) => `<button type="button" class="${(labE.cos || '') === v ? 'on' : ''}" data-lab-cos="${v}">${t} <small>${cosCue(f)}</small></button>`).join('')}</div>`;
+  const cosSel = `<div class="lab-cos" title="Suertes del control según la cosecha (Excel de caña ingresada). Cambia todo el panel: recuadros, botones y tabla.">${[['', '🌾 Cosechadas + en cosecha', o => true], ['cos', '✅ Solo cosechadas', o => !labEnCos(o)], ['enc', '🚛 Solo en cosecha', labEnCos], ['sin7', '⏳ Cosechadas +7 días sin ninguna labor', labSinLabor7]].map(([v, t, f]) => `<button type="button" class="${(labE.cos || '') === v ? 'on' : ''}" data-lab-cos="${v}">${t} <small>${cosCue(f)}</small></button>`).join('')}</div>`;
   const ha = A => sum(A, o => o.x.area || 0), haL = (A, Lb) => sum(A, o => labHa(o, Lb));
   const hacs = [...new Set(T.map(o => o.x.hac).filter(Boolean))].sort();
   const opt = (v, t, s) => `<option value="${esc(v)}" ${s === v ? 'selected' : ''}>${esc(t)}</option>`;
