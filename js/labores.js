@@ -42,7 +42,7 @@ const LAB_EST = {
   sindato:    {n:'Sin dato',   col:'#6b7280', bg:'#f3f4f6'},
   noaplica:   {n:'No aplica',  col:'#94a3b8', bg:'#f8fafc'},
 };
-const labE = {desp:'', zona:'', hac:'', txt:'', labor:'', estado:'', orden:'corte', progFecha:'', fuente:'', ficha:null, sucio:false};
+const labE = {cos:'', desp:'', zona:'', hac:'', txt:'', labor:'', estado:'', orden:'corte', progFecha:'', fuente:'', ficha:null, sucio:false};
 const LAB_IMPL = ['Convencional', 'Subesca', 'Triple'];   // implementos de roturación (1ra, 2da y programación; «Otro…» para escribir)
 const LAB_IMPL_UNICA = ['Subesca', 'Triple'];              // la roturación única es con subesca o triple
 // Área realizada de una labor: total = área del maestro; parcial = la escrita en la ficha, o la «parcial (ha)» del Excel
@@ -284,6 +284,10 @@ const labSelPasa = (o, v = labE.labor) => v === 'unica' ? labUnica(o) === 'si' :
 const labSelLabs = (v = labE.labor) => v === 'rot' ? LAB_LABORES.filter(L => LAB_ROT.includes(L.k)) : LAB_LABORES;
 // 🍂 Despaje: cada suerte en proceso se marca despajada o no (reg[key].desp = {s:'si', f}); filtro labE.desp ('si' / 'no')
 const labDespajada = o => ((o.reg.desp || {}).s === 'si');
+// Suertes que se están cosechando ahora (Excel de caña ingresada: termina después de hoy o estado I)
+const labEnCos = o => !!(o.enCosecha || (o.cana && o.cana.est === 'I'));
+// Filtro de arriba: '' = cosechadas + en cosecha · 'cos' = solo cosechadas · 'enc' = solo en cosecha (afecta todo el panel)
+const labCosPasa = o => !labE.cos || (labE.cos === 'enc' ? labEnCos(o) : !labEnCos(o));
 const labDespPasa = o => !labE.desp || (labE.desp === 'si' ? labDespajada(o) : !labDespajada(o));
 function labFiltradas(T){
   const t = norm(labE.txt), Lb = labSelLb(), est = labE.estado, cer = est === 'cerrada';
@@ -291,7 +295,7 @@ function labFiltradas(T){
   // Filtro de implemento (labE.impl): solo cuenta en roturación; con una labor elegida mira esa, con todas basta una
   // roturación que cumpla a la vez el estado y el implemento (ej. «Pendientes» + «Subesca» = lo que falta por subesca)
   const im = labE.impl && (!Lb || LAB_ROT.includes(Lb.k)) ? labE.impl : '';
-  return T.filter(o => (cer ? !!o.cierre : !o.cierre) && labSelPasa(o) && labDespPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && (!labE.fuente || o.fuente === labE.fuente)
+  return T.filter(o => (cer ? !!o.cierre : !o.cierre) && labSelPasa(o) && labDespPasa(o) && labCosPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && (!labE.fuente || o.fuente === labE.fuente)
     && (!t || norm(`${o.x.s} ${o.x.hac} ${o.x.variedad || ''} ${o.x.zonaAgro || ''}`).includes(t))
     && (() => {
       if (im) { const ok = L => labImplCumple(o, L, im) && (!est || cer || labCumple(labEstado(o, L).e, est, o));
@@ -307,7 +311,7 @@ let labScrollSig = '';
 function renderLabores(){
   const cont = q('labores'); if (!cont) return;
   const tw0 = cont.querySelector('#lab-tabla .sim-tw'), sc0 = tw0 ? [tw0.scrollTop, tw0.scrollLeft] : null, wy0 = window.scrollY;
-  const sig = JSON.stringify([labE.zona, labE.hac, labE.txt, labE.labor, labE.estado, labE.orden, labE.fuente, labE.impl, labE.desp]), mismo = sig === labScrollSig; labScrollSig = sig;
+  const sig = JSON.stringify([labE.cos, labE.zona, labE.hac, labE.txt, labE.labor, labE.estado, labE.orden, labE.fuente, labE.impl, labE.desp]), mismo = sig === labScrollSig; labScrollSig = sig;
   labRenderTabla(cont);
   const tw1 = cont.querySelector('#lab-tabla .sim-tw'); if (tw1 && sc0 && mismo) { tw1.scrollTop = sc0[0]; tw1.scrollLeft = sc0[1]; }
   if (mismo && Math.abs(window.scrollY - wy0) > 2) window.scrollTo(0, wy0);
@@ -318,7 +322,10 @@ function labRenderTabla(cont){
   if (typeof maestroSuertes !== 'function' || (!maestroSuertes() && !B)) { cont.innerHTML = `<div class="nores">Carga el reporte de labores pendientes de levante o el 📚 Maestro de suertes.${ed ? labCargaHTML() : ''}</div>`; return; }
   // «🚫 Quitadas»: la tabla muestra las quitadas del control (no entran en T: ni conteos ni indicadores)
   const TQ = labSuertes(true).filter(o => o.quitada), verQ = labE.estado === 'quitada';
-  const P = labPar(), T = labSuertes(), L = labFiltradas(verQ ? TQ : T), hoy = labHoy(), M = maestroSuertes();
+  const T0 = labSuertes(), P = labPar(), T = T0.filter(labCosPasa), L = labFiltradas(verQ ? TQ : T), hoy = labHoy(), M = maestroSuertes();
+  // Selector de arriba: cosechadas + en cosecha / solo cosechadas / solo en cosecha (con suertes y área en proceso de cada una)
+  const enProc = A => A.filter(o => !o.cierre), cosCue = f => { const A = enProc(T0.filter(f)); return `${A.length} · ${msN(sum(A, o => o.x.area || 0), 0)} ha`; };
+  const cosSel = `<div class="lab-cos" title="Suertes del control según la cosecha (Excel de caña ingresada). Cambia todo el panel: recuadros, botones y tabla.">${[['', '🌾 Cosechadas + en cosecha', o => true], ['cos', '✅ Solo cosechadas', o => !labEnCos(o)], ['enc', '🚛 Solo en cosecha', labEnCos]].map(([v, t, f]) => `<button type="button" class="${(labE.cos || '') === v ? 'on' : ''}" data-lab-cos="${v}">${t} <small>${cosCue(f)}</small></button>`).join('')}</div>`;
   const ha = A => sum(A, o => o.x.area || 0), haL = (A, Lb) => sum(A, o => labHa(o, Lb));
   const hacs = [...new Set(T.map(o => o.x.hac).filter(Boolean))].sort();
   const opt = (v, t, s) => `<option value="${esc(v)}" ${s === v ? 'selected' : ''}>${esc(t)}</option>`;
@@ -435,6 +442,7 @@ function labRenderTabla(cont){
         <button type="button" class="lab-ico" data-lab-servidor title="Traer el último Excel de Documents\\OPERACIONES CAMPO - LEVANTE">🔄</button>
         <button type="button" class="lab-add-btn" data-lab-add title="Agregar una suerte (por ejemplo, una cosechada hace poco) a mano o desde un Excel">➕ Suerte</button>` : ''}
         <button type="button" class="lab-ico" data-lab-excel title="Descargar en Excel toda la información (suertes, fechas, áreas, contratistas, programación) · sirve de respaldo: con 📂 se vuelve a cargar">⬇️</button></div></div>
+    ${cosSel}
     <div class="lab-minis">${kpi}</div>
     <div hidden><!-- reemplazado por 📅 Programación semanal (17 nov 2026) -->
       <div class="sim-card abierta"><div class="sim-card-h" style="cursor:default"><b>📅 Programa de roturación y fertilización</b> <span class="meta">· por semana</span></div>
@@ -846,6 +854,7 @@ q('labores').addEventListener('click', e => {
   const trS = t.closest('tr[data-lab-key]');
   if (trS && MODO_EDICION && (e.ctrlKey || e.metaKey || e.shiftKey) && !t.closest('input,select,textarea')) { e.preventDefault(); labSelClic(trS, e.shiftKey); return; }
   const ir = t.closest('[data-ir]'); if (ir) { irA(ir.dataset.ir); return; }
+  const cs = t.closest('[data-lab-cos]'); if (cs) { labE.cos = cs.dataset.labCos; renderLabores(); return; }
   const fi = t.closest('[data-lab-ficha]'); if (fi) { e.preventDefault(); labFicha(fi.dataset.labFicha); return; }
   if (t.closest('[data-lab-ind]')) { labIndicadores(); return; }
   if (t.closest('[data-lab-rp]')) { labRealizado(); return; }

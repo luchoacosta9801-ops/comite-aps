@@ -1774,3 +1774,9 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 .lab-selbar small{flex-basis:100%;font-size:10.5px;opacity:.75}
 .lf-multi{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;font-size:12.5px;line-height:1.45}
 .lf-multi small{display:block;margin-top:3px;color:#475569}
+/* Control labores: cosechadas / en cosecha */
+.lab-cos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.lab-cos button{border:1px solid var(--bdr2);background:var(--card);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--dim);cursor:pointer}
+.lab-cos button small{font-weight:600;color:var(--muted);margin-left:4px}
+.lab-cos button.on{background:#a16207;border-color:#a16207;color:#fff}
+.lab-cos button.on small{color:#fef3c7}
