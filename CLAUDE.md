@@ -162,3 +162,4 @@ eddidrica.shp, NOM1_DRENA); rios = reddidrica, canales = «canales de riego y dr
 - Control labores (21 dic 2026): filtro de arriba labE.cos ('' | 'cos' | 'enc') con labEnCos (enCosecha o cana.est 'I'); T = labSuertes().filter(labCosPasa) en labRenderTabla, así afecta KPI, pills y tabla.
 - Control labores (21 dic 2026): el tablero de avance (lab-flash) tambien sale con «Roturacion» (1ra + 2da sumadas, por pasadas).
 - Control labores (21 dic 2026): labE.cos 'sin7' = labSinLabor7 (no en cosecha, dd >= 7, ninguna labor 'hecha').
+- Control labores (22 dic 2026): labE.cos 'rotok' «🌱 Listas para fertilizar» = labRotOk (no en cosecha, labRotInfo.comp, sin cerradas por fertilizar); al tocarlo pone labor 'fert' y estado 'pend'.
