@@ -292,7 +292,7 @@ function renderCostos(){
 // ── Panel plegable de labores ──
 let laborActiva=null;
 function buildLaborPanels(){
-  const m=porLabor(procesoFiltrado()),labs=Object.keys(m);
+  const m=porLabor(procesoFiltrado()),orden=l=>{const i=ORDEN_LAB.indexOf(l);return i<0?99:i;},labs=Object.keys(m).sort((a,b)=>orden(a)-orden(b));
   if(!labs.includes(laborActiva))laborActiva=labs[0]||null;
   q('labor-tabs').innerHTML=labs.map(lab=>{
     const it=m[lab],a=sum(it,x=>x.area),clr=LABOR_COLORS[lab]||'#0077aa';
