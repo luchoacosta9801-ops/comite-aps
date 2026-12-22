@@ -434,10 +434,8 @@ q('labor-panels').addEventListener('change',e=>{
 q('labor-panels').addEventListener('change',e=>{
   const inp=e.target.closest('.aps-fecha');if(!inp||!MODO_EDICION)return;
   const s=inp.dataset.sue,lab=inp.dataset.lab,v=inp.value;
-  const F=DB.fechasAps=DB.fechasAps||{},x=F[s]=F[s]||{};
-  if(v)x[lab]=v;else delete x[lab];if(!Object.keys(x).length)delete F[s];if(!Object.keys(F).length)delete DB.fechasAps;
-  save();renderEstadoEdicion();buildLaborPanels();
-  toast(v?`✓ ${lab.charAt(0)+lab.slice(1).toLowerCase()} de ${s} realizada el ${fechaApsTxt(v)} · recuerda 🚀 Publicar`:`Fecha de ${lab.toLowerCase()} de ${s} borrada`);
+  if(v&&v<'2020-01-01')return;   // el año se está escribiendo todavía
+  if(!apsFechaPoner(s,lab,v))buildLaborPanels();
 });
 q('labor-panels').addEventListener('keydown',e=>{if(e.target.closest('.celda-edit')&&e.key==='Enter')e.target.blur();});
 
@@ -690,3 +688,119 @@ if(MODO_EDICION){
     toast(`✓ ${DB.procesoAnterior.semana} pasó a semana anterior · recuerda 🚀 Publicar`);
   });
 }
+
+// ── 📅 Fechas de labores: historial de cuándo se terminó cada labor en cada suerte (DB.fechasAps) ──
+// Trae todas las suertes del comité, las que están en proceso y las que ya salieron pero tienen fechas. En modo editor se escriben aquí mismo.
+const apfDef=()=>({ver:'act',mes:'',hac:'',z:'',lab:'',txt:''});
+let apfE=null;
+const apfNom=l=>l==='RASTRA'?'Rastra':l==='NIVELACION'?'Nivelación':l==='TOPOGRAFIA'?'Topografía':l.charAt(0)+l.slice(1).toLowerCase();
+const apfDias=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+const apfMesTxt=m=>`${MES_CORTO[+m.slice(5)-1]} ${m.slice(0,4)}`;
+const apfHoy=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+// Guarda (o borra) una fecha; la usan la tabla del panel y este informe. Devuelve false si la fecha no sirve
+function apsFechaPoner(s,lab,v){
+  if(v&&v>apfHoy()){toast('⚠ Esa fecha todavía no ha llegado: aquí van las labores ya realizadas');return false;}
+  const F=DB.fechasAps=DB.fechasAps||{},x=F[s]=F[s]||{};
+  if(v)x[lab]=v;else delete x[lab];if(!Object.keys(x).length)delete F[s];if(!Object.keys(F).length)delete DB.fechasAps;
+  save();renderEstadoEdicion();if(q('acc-body').classList.contains('open'))buildLaborPanels();
+  toast(v?`✓ ${apfNom(lab)} de ${s} realizada el ${fechaApsTxt(v)} · recuerda 🚀 Publicar`:`Fecha de ${apfNom(lab).toLowerCase()} de ${s} borrada`);
+  return true;
+}
+function apfFilas(){
+  const m=new Map(),F=DB.fechasAps||{},ant=(DB.procesoAnterior&&DB.procesoAnterior.items)||[];
+  // Una suerte con caña y arroz sale dos veces en lotes: aquí es una sola fila, pendiente si alguno lo está
+  DB.lotes.forEach(l=>{const o=m.get(l.s);if(o){if(l.e!=='SEMBRADA')o.e=l.e;return;}m.set(l.s,{s:l.s,h:l.h,z:l.z,a:+l.a||0,e:l.e});});
+  DB.proceso.forEach(r=>{const o=m.get(r.sue)||{s:r.sue,h:r.hac,z:r.z,a:+r.area||0,e:'PENDIENTE'};o.lab=r.labor;o.obs=r.obs||'';m.set(r.sue,o);});
+  Object.keys(F).forEach(s=>{if(m.has(s))return;const r=ant.find(x=>x.sue===s);m.set(s,{s,h:r?r.hac:'',z:r?r.z:'',a:r?+r.area||0:0,e:'YA NO ESTÁ'});});
+  return[...m.values()].map(o=>{const f=F[o.s]||{},v=Object.values(f).filter(Boolean).sort();
+    return{...o,f,n:v.length,ini:v[0]||'',fin:v[v.length-1]||''};})
+    .sort((a,b)=>(b.lab?1:0)-(a.lab?1:0)||(b.fin>a.fin?1:b.fin<a.fin?-1:0)||a.s.localeCompare(b.s));
+}
+const apfLabs=T=>ORDEN_LAB.filter(l=>['DESCEPADA','NIVELACION','SUBSUELO','RASTRA','PULIDA','SURCADA'].includes(l)||T.some(o=>o.f[l]||o.lab===l));
+const apfEnMes=(v,m)=>!!v&&(!m||v.slice(0,7)===m);
+function apfFiltra(T){
+  const f=apfE,pal=norm(f.txt||'').split(/\s+/).filter(Boolean);
+  return T.filter(o=>(f.ver==='todas'||(f.ver==='con'?o.n:f.ver==='act'?o.lab||o.n:o.lab&&!o.f[o.lab]))&&(!f.hac||o.h===f.hac)&&(!f.z||String(o.z)===f.z)
+    &&(!f.mes&&!f.lab||(f.lab?apfEnMes(o.f[f.lab],f.mes):Object.values(o.f).some(v=>apfEnMes(v,f.mes))))
+    &&pal.every(p=>norm(`${o.s} ${o.h} ${o.obs||''}`).includes(p)));
+}
+const apfRes=(V,l)=>{const A=V.filter(o=>apfEnMes(o.f[l],apfE.mes)),u=A.map(o=>o.f[l]).sort().pop();return{n:A.length,ha:sum(A,o=>o.a),u:u||''};};
+function apsFechasInforme(){
+  apfE=apfE||apfDef();
+  let el=document.getElementById('aps-fi');
+  if(!el){el=document.createElement('div');el.id='aps-fi';document.body.appendChild(el);apfEventos(el);}
+  const f=apfE,T=apfFilas(),L=apfLabs(T),V=apfFiltra(T),tw=el.querySelector('.rp-tw'),sc=tw?[tw.scrollTop,tw.scrollLeft]:null;
+  const opt=(v,t,s)=>`<option value="${esc(v)}" ${s===v?'selected':''}>${esc(t)}</option>`;
+  const hacs=[...new Set(T.map(o=>o.h).filter(Boolean))].sort(),meses=[...new Set(T.flatMap(o=>Object.values(o.f)).filter(Boolean).map(v=>v.slice(0,7)))].sort().reverse();
+  const sinF=T.filter(o=>o.lab&&!o.f[o.lab]).length,hoy=apfHoy();
+  const tiles=L.map(l=>{const r=apfRes(V,l);return`<button type="button" class="apf-tile${f.lab===l?' on':''}" style="--c:${LABOR_COLORS[l]||'#0077aa'}" data-apf-lab="${l}" title="Ver solo las suertes con esta labor realizada">
+    <b>${apfNom(l)}</b><span>${f2(r.ha)} ha</span><small>${r.n} suerte${r.n===1?'':'s'}${r.u?` · última ${fechaApsTxt(r.u)}`:''}</small></button>`;}).join('');
+  const celda=(o,l)=>{const v=o.f[l]||'',act=o.lab===l;
+    return`<td class="${act?'apf-act':''}">${MODO_EDICION?`<input type="date" class="aps-fecha ${v?'on':''}" data-apf-s="${esc(o.s)}" data-apf-l="${l}" value="${esc(v)}" min="2020-01-01" max="${hoy}" title="${apfNom(l)} de ${esc(o.s)}">`
+      :v?`<span class="aps-fok">✓ ${fechaApsTxt(v)}</span>`:act?'':'<span class="meta">—</span>'}${act&&!v?'<small class="apf-ahora">en esta labor</small>':''}</td>`;};
+  el.innerHTML=`<div class="ms-fondo li-fondo" data-apf-cerrar><div class="ms-ficha li-modal rp-modal" role="dialog" aria-label="Fechas de labores">
+    <div class="ms-fh"><div><b>📅 Fechas de labores · Comité APS</b><small>Historial de cuándo se terminó cada labor en cada suerte. No se borra al cambiar de semana.</small></div><button type="button" class="ms-x" data-apf-cerrar title="Cerrar (Esc)">✕</button></div>
+    <div class="ms-cuerpo">
+      <div class="apf-tiles">${tiles}</div>
+      <div class="rp-fil">
+        <input type="search" id="apf-txt" class="rp-buscar" placeholder="Buscar suerte o hacienda…" value="${esc(f.txt)}">
+        <select data-apf-f="ver">${opt('act','En proceso y con fechas',f.ver)}${opt('con','Solo con fechas',f.ver)}${opt('sin',`En proceso sin fecha (${sinF})`,f.ver)}${opt('todas','Todas las suertes',f.ver)}</select>
+        <select data-apf-f="mes">${opt('','Todos los meses',f.mes)}${meses.map(m=>opt(m,apfMesTxt(m),f.mes)).join('')}</select>
+        <select data-apf-f="hac">${opt('','Todas las haciendas',f.hac)}${hacs.map(h=>opt(h,HAC_LABEL[h]||h,f.hac)).join('')}</select>
+        <select data-apf-f="z">${opt('','Zona',f.z)}${opt('1','Zona 1',f.z)}${opt('2','Zona 2',f.z)}</select>
+        <button type="button" class="lab-limpiar" data-apf-limpiar>🧹 Borrar filtros</button>
+        <button type="button" class="lab-ind-btn" data-apf-excel>⬇️ Excel</button>
+        <button type="button" class="lab-ind-btn lab-rp-btn" data-apf-imp title="Imprimir o guardar en PDF">🖨 Imprimir</button></div>
+      <div class="rp-res"><b>${V.length}</b> suertes · <b>${f2(sum(V,o=>o.a))} ha</b></div>
+      <div class="rp-tw"><table class="sim-t rp-t"><thead><tr><th>Suerte</th><th>Hacienda</th><th>Z</th><th class="n">Ha</th>${L.map(l=>`<th>${apfNom(l)}</th>`).join('')}<th class="n" title="Días entre la primera y la última labor con fecha">Duración</th></tr></thead>
+        <tbody>${V.map(o=>`<tr><td class="b">${esc(o.s)}</td><td>${esc(HAC_LABEL[o.h]||msHacN(o.h))}</td><td>${esc(o.z)}</td><td class="n">${f2(o.a)}</td>${L.map(l=>celda(o,l)).join('')}<td class="n">${o.n>1?`${apfDias(o.ini,o.fin)} d`:'<span class="meta">—</span>'}</td></tr>`).join('')||`<tr><td colspan="${L.length+5}" class="nores">Nada con esos filtros.</td></tr>`}</tbody></table></div>
+      <p class="meta lf-ayuda">${MODO_EDICION?'Escriba la fecha en la casilla de cada labor; queda guardada al escogerla. Para que los demás la vean, toque 🚀 Publicar.':'Las fechas las anota quien edita el Dashboard del Comité APS.'} Duración: días entre la primera y la última labor con fecha.</p>
+    </div></div></div>`;
+  if(sc){const t=el.querySelector('.rp-tw');t.scrollTop=sc[0];t.scrollLeft=sc[1];}
+}
+function apfCerrar(){const e=document.getElementById('aps-fi');if(e)e.innerHTML='';}
+function apfFiltroTxt(){const f=apfE;return[{con:'Solo con fechas',sin:'En proceso sin fecha',todas:'Todas las suertes'}[f.ver]||'En proceso y con fechas',f.lab?apfNom(f.lab):'',f.mes?apfMesTxt(f.mes):'',f.hac?HAC_LABEL[f.hac]||f.hac:'',f.z?'Zona '+f.z:'',f.txt?`«${f.txt}»`:''].filter(Boolean).join(' · ');}
+function apfExcel(){
+  const T=apfFilas(),L=apfLabs(T),V=apfFiltra(T);if(!V.length){toast('No hay suertes con esos filtros');return;}
+  cargarXLSX().then(X=>{
+    const wb=X.utils.book_new(),r2=v=>+(+v).toFixed(2),hoja=(n,A,w,filtro)=>{const ws=X.utils.aoa_to_sheet(A);ws['!cols']=w.map(c=>({wch:c}));
+      if(filtro)ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:A.length-1,c:A[0].length-1}})};X.utils.book_append_sheet(wb,ws,n);};
+    hoja('Fechas por suerte',[['Suerte','Hacienda','Zona','Ha','Estado','Labor actual',...L.map(apfNom),'Duración (días)'],
+      ...V.map(o=>[o.s,o.h,o.z,r2(o.a),o.e,o.lab?apfNom(o.lab):'',...L.map(l=>o.f[l]||''),o.n>1?apfDias(o.ini,o.fin):''])],[10,16,6,8,12,14,...L.map(()=>12),14],true);
+    const D=V.flatMap(o=>L.filter(l=>apfEnMes(o.f[l],apfE.mes)&&(!apfE.lab||apfE.lab===l)).map(l=>[o.f[l],apfNom(l),o.s,o.h,o.z,r2(o.a)])).sort((a,b)=>a[0]<b[0]?-1:1);
+    hoja('Detalle por fecha',[['Fecha realizada','Labor','Suerte','Hacienda','Zona','Ha'],...D],[15,14,10,16,6,8],true);
+    hoja('Resumen',[['Fechas de labores · Comité APS'],['Fecha',apfHoy()],['Filtros',apfFiltroTxt()],[],['Labor','Suertes','Ha realizadas','Última fecha'],
+      ...L.map(l=>{const r=apfRes(V,l);return[apfNom(l),r.n,r2(r.ha),r.u];})],[30,24,14,14]);
+    X.writeFile(wb,`fechas-labores-aps-${apfHoy()}.xlsx`);toast('⬇️ Excel de fechas de labores');
+  }).catch(e=>toast('⚠ No se pudo armar el Excel: '+(e.message||e)));
+}
+function apfImprimirHTML(){
+  const T=apfFilas(),L=apfLabs(T),V=apfFiltra(T);
+  return`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fechas de labores APS ${apfHoy()}</title><style>
+    @page{size:landscape}body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;margin:24px}h1{font-size:20px;margin:0}p{margin:4px 0 14px;color:#475569;font-size:13px}
+    table{width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left}th{background:#f1f5f9}.n{text-align:right}tr{break-inside:avoid}.firma{margin-top:20px;font-size:12px;color:#475569}</style></head><body>
+    <h1>📅 Fechas de labores · Comité APS</h1><p>Riopaila Agrícola S.A. · ${fechaApsTxt(apfHoy())} · ${esc(apfFiltroTxt())} · ${V.length} suertes · ${f2(sum(V,o=>o.a))} ha</p>
+    <table><thead><tr><th>Labor</th><th class="n">Suertes</th><th class="n">Ha realizadas</th><th>Última fecha</th></tr></thead><tbody>${L.map(l=>{const r=apfRes(V,l);return`<tr><td>${apfNom(l)}</td><td class="n">${r.n}</td><td class="n">${f2(r.ha)}</td><td>${fechaApsTxt(r.u)}</td></tr>`;}).join('')}</tbody></table>
+    <table><thead><tr><th>Suerte</th><th>Hacienda</th><th>Z</th><th class="n">Ha</th>${L.map(l=>`<th>${apfNom(l)}</th>`).join('')}<th class="n">Duración</th></tr></thead><tbody>
+    ${V.map(o=>`<tr><td><b>${esc(o.s)}</b></td><td>${esc(o.h)}</td><td>${esc(o.z)}</td><td class="n">${f2(o.a)}</td>${L.map(l=>`<td>${o.f[l]?fechaApsTxt(o.f[l]):o.lab===l?'<i>en esta labor</i>':''}</td>`).join('')}<td class="n">${o.n>1?apfDias(o.ini,o.fin)+' d':''}</td></tr>`).join('')}</tbody></table>
+    <div class="firma">Elaborado por: Luis Acosta · Especialista de Ingeniería Agrícola y Operaciones Campo</div>
+    <script>setTimeout(()=>print(),300)<\/script></body></html>`;
+}
+function apfEventos(el){
+  el.addEventListener('click',ev=>{const t=ev.target;
+    if(t.matches('[data-apf-cerrar]')||t.closest('.ms-x')){apfCerrar();return;}
+    const b=t.closest('[data-apf-lab]');if(b){apfE.lab=apfE.lab===b.dataset.apfLab?'':b.dataset.apfLab;apsFechasInforme();return;}
+    if(t.closest('[data-apf-limpiar]')){apfE=apfDef();apsFechasInforme();return;}
+    if(t.closest('[data-apf-excel]')){apfExcel();return;}
+    if(t.closest('[data-apf-imp]')){if(!apfFiltra(apfFilas()).length){toast('No hay suertes con esos filtros');return;}
+      const v=window.open('','_blank');if(!v){toast('⚠ El navegador bloqueó la ventana de impresión');return;}v.document.write(apfImprimirHTML());v.document.close();}});
+  el.addEventListener('change',ev=>{const i=ev.target,k=i.dataset.apfF;if(k){apfE[k]=i.value;apsFechasInforme();return;}
+    if(!i.dataset.apfS||!MODO_EDICION)return;
+    if(i.value&&i.value<'2020-01-01')return;   // el año se está escribiendo todavía
+    apsFechaPoner(i.dataset.apfS,i.dataset.apfL,i.value);apsFechasInforme();});
+  let espera=0;
+  el.addEventListener('input',ev=>{if(ev.target.id!=='apf-txt')return;apfE.txt=ev.target.value;clearTimeout(espera);
+    espera=setTimeout(()=>{if(!el.innerHTML)return;const pos=ev.target.selectionStart;apsFechasInforme();const i=q('apf-txt');if(i){i.focus();try{i.setSelectionRange(pos,pos);}catch(x){}}},300);});
+  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&el.innerHTML)apfCerrar();});
+}
+q('btn-fechas-aps').addEventListener('click',apsFechasInforme);

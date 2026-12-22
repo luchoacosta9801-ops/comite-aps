@@ -1818,3 +1818,14 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 #lotes-tot b{font-family:var(--mono);font-size:13px;color:var(--text)}
 
 @media(min-width:601px){.ph .seg{flex-shrink:0}}
+/* APS: 📅 Fechas de labores */
+.apf-btn{text-transform:none;letter-spacing:0}
+.apf-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.apf-tile{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border:1px solid var(--bdr);border-top:4px solid var(--c);border-radius:12px;background:#fff;font:inherit;color:#0f172a;text-align:left;cursor:pointer}
+.apf-tile:hover{background:#f8fafc}
+.apf-tile.on{box-shadow:0 0 0 2px var(--c)}
+.apf-tile b{font-size:13px;color:var(--c)}
+.apf-tile span{font-size:18px;font-weight:800}
+.apf-tile small{font-size:11px;color:#64748b}
+.rp-t td.apf-act{background:#fffbeb}
+.apf-ahora{display:block;margin-top:2px;font-size:10px;font-weight:600;color:#b45309}

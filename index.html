@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Comité APS · Dashboard Ejecutivo</title>
 <meta name="theme-color" content="#0077aa">
-<meta name="app-version" content="356">
+<meta name="app-version" content="357">
 <link rel="icon" href="img/icono-192.png" type="image/png">
 <link rel="apple-touch-icon" href="img/icono-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/styles.css?v=356">
+<link rel="stylesheet" href="css/styles.css?v=357">
 </head>
 <body>
 <div class="toast" id="toast"></div>
@@ -190,7 +190,7 @@
         </div>
       </div>
       <div class="sem-actual">
-        <div class="comp-tit sem-actual-tit">Semana actual · detalle por labor</div>
+        <div class="comp-tit sem-actual-tit comp-tit-fila"><span>Semana actual · detalle por labor</span><button type="button" class="lab-ind-btn apf-btn" id="btn-fechas-aps" title="Historial de la fecha en que se terminó cada labor en cada suerte, con Excel e impresión">📅 Fechas de labores</button></div>
         <div class="sem-actual-cuerpo">
         <div style="padding:16px 20px;border-right:1px solid var(--bdr);display:flex;flex-direction:column;align-items:center;gap:14px;flex-shrink:0">
           <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)">Distribución por labor</div>
@@ -290,23 +290,23 @@
   <div style="text-align:center;padding:12px 0;font-size:9px;color:var(--muted);border-top:1px solid var(--bdr)" id="footer"></div>
 </main>
 
-<script src="js/datos.js?v=356"></script>
-<script src="js/data.js?v=356"></script>
-<script src="js/store.js?v=356"></script>
-<script src="js/importer.js?v=356"></script>
-<script src="js/app.js?v=356"></script>
-<script src="js/exportar.js?v=356"></script>
-<script src="js/gestion.js?v=356"></script>
-<script src="js/sim-datos.js?v=356"></script>
-<script src="js/simulador.js?v=356"></script>
-<script src="js/portal.js?v=356"></script>
-<script src="js/freatico.js?v=356"></script>
-<script src="js/freatico-comp.js?v=356"></script>
-<script src="js/maestro.js?v=356"></script>
-<script src="js/freatico-cosecha.js?v=356"></script>
-<script src="js/labores.js?v=356"></script>
-<script src="js/inge.js?v=356"></script>
-<script src="js/acceso.js?v=356"></script>
+<script src="js/datos.js?v=357"></script>
+<script src="js/data.js?v=357"></script>
+<script src="js/store.js?v=357"></script>
+<script src="js/importer.js?v=357"></script>
+<script src="js/app.js?v=357"></script>
+<script src="js/exportar.js?v=357"></script>
+<script src="js/gestion.js?v=357"></script>
+<script src="js/sim-datos.js?v=357"></script>
+<script src="js/simulador.js?v=357"></script>
+<script src="js/portal.js?v=357"></script>
+<script src="js/freatico.js?v=357"></script>
+<script src="js/freatico-comp.js?v=357"></script>
+<script src="js/maestro.js?v=357"></script>
+<script src="js/freatico-cosecha.js?v=357"></script>
+<script src="js/labores.js?v=357"></script>
+<script src="js/inge.js?v=357"></script>
+<script src="js/acceso.js?v=357"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
