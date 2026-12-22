@@ -1780,3 +1780,12 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 .lab-cos button small{font-weight:600;color:var(--muted);margin-left:4px}
 .lab-cos button.on{background:#a16207;border-color:#a16207;color:#fff}
 .lab-cos button.on small{color:#fef3c7}
+/* Control labores: ✕ en cada filtro y «Borrar filtros» */
+.lab-fx{position:relative;display:inline-flex;align-items:center;gap:4px}
+.lab-fx-txt{flex:1;min-width:200px}
+.lab-fx-txt .pr-buscar{width:100%}
+.lab-fx button{flex:none;width:24px;height:24px;border:0;border-radius:50%;background:#fee2e2;color:#b91c1c;font-size:12px;font-weight:800;line-height:1;cursor:pointer}
+.lab-fx button:hover{background:#fecaca}
+.lab-fx select.on{border-color:#2563eb;background:#eff6ff;font-weight:700}
+.lab-limpiar{border:1px solid #fca5a5;border-radius:8px;padding:8px 12px;background:#fff;color:#b91c1c;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.lab-limpiar:disabled{border-color:var(--bdr);color:var(--muted);opacity:.6;cursor:default}
