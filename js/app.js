@@ -195,7 +195,7 @@ function render(){
     const zC=l.z===1?'var(--green)':'var(--amber)',cC=l.c==='CAÑA'?'var(--green)':'var(--cyan)';
     return`<tr data-sue="${esc(l.s)}"><td style="font-family:var(--mono);font-size:10px;color:var(--cyan)">${esc(l.s)}</td><td style="text-align:left;color:var(--dim)">${esc(l.h)}</td><td style="color:${zC};font-weight:700">${l.z}</td><td>${f2(l.a)}</td><td style="color:${cC}">${l.c}</td>${(()=>{const m=dlMaestro(l),d=m==null?l.d:m;return`<td style="color:${dc(d)};font-weight:600;font-family:var(--mono)" title="${m==null?'Dato del comité (el maestro no trae fechas válidas)':`Maestro: ${l.e==='SEMBRADA'?'corte → siembra':'corte → hoy'} · comité: ${l.d}`}">${d}${m==null?'<sup style="color:var(--muted)">c</sup>':''}</td>`;})()}<td><span class="chip ${l.e==='SEMBRADA'?'cg':'ca'}" style="font-size:8.5px">${l.e}</span></td><td><span class="chip ${pp(l)==='SI'?'cg':'cr'}" style="font-size:8.5px" title="${pp(l)!==l.p?`Según la hoja PPTO 2026 (el comité decía ${l.p})`:'Presupuesto 2026'}">${pp(l)}</span></td></tr>`;
   }).join('');
-  q('lotes-tag').textContent=pal.length?`${lotesTabla.length} de ${data.length} lotes`:`${lotesTabla.length} lotes`;
+  q('lotes-tag').textContent=pal.length?`${lotesTabla.length} de ${data.length} lotes`:`${lotesTabla.length} lotes`;q('lotes-tot').innerHTML=`Total <b>${f2(sum(lotesTabla,l=>l.a))} ha</b>`;
 
   renderRuta();
   renderLabores();
@@ -344,7 +344,7 @@ function drawLaborPie(m){
       <div style="flex:1;font-size:9.5px;font-weight:600;color:var(--text)">${esc(s.lab)}</div>
       <div style="font-size:9.5px;font-family:var(--mono);color:var(--dim)">${f2(s.area)} ha</div>
       <div style="font-size:9px;color:var(--muted);width:32px;text-align:right">${(s.pct*100).toFixed(1)}%</div>
-    </div>`).join('');
+    </div>`).join('')+(slices.length?`<div class="pie-tot"><b>TOTAL</b><span>${f2(sum(slices,s=>s.area))} ha</span><i>100%</i></div>`:'');
 }
 
 // Dibuja una torta de anillo en el <svg> y devuelve las porciones con su %

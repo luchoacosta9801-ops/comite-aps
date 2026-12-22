@@ -1807,3 +1807,14 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 .lab-cos button.lab-cos-x{border-color:#fca5a5;color:#b91c1c}
 .lab-cos button.lab-cos-x:disabled{border-color:var(--bdr);color:var(--muted);opacity:.6;cursor:default}
 @media(min-width:1200px){.hdr-sub{white-space:nowrap}}
+/* Total debajo de la torta de labores */
+.pie-tot{display:flex;align-items:center;gap:7px;margin-top:3px;padding-top:7px;border-top:1px solid var(--bdr);color:var(--text)}
+.pie-tot b{flex:1;padding-left:17px;font-size:9.5px;font-weight:800}
+.pie-tot span{font-size:9.5px;font-weight:700;font-family:var(--mono)}
+.pie-tot i{width:32px;font-size:9px;font-style:normal;text-align:right;color:var(--muted)}
+.lotes-bus{align-items:center;gap:12px}
+.lotes-bus .pr-buscar{flex:1;min-width:0}
+#lotes-tot{white-space:nowrap;font-size:11px;color:var(--dim)}
+#lotes-tot b{font-family:var(--mono);font-size:13px;color:var(--text)}
+
+@media(min-width:601px){.ph .seg{flex-shrink:0}}
