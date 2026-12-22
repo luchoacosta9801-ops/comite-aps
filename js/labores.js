@@ -146,11 +146,14 @@ function labSuertes(conQuitadas){
   // (de los últimos 200 días): es la cosecha actual con la fecha del corte anterior → se toma la del maestro (la clave no cambia)
   out.forEach(o => { const m = porCod[o.x.s]; if (!m || !m.ultCorte || m.ultCorte <= o.x.ultCorte) return;
     const dm = labDias(m.ultCorte, hoy); if (labDias(o.x.ultCorte, hoy) > 200 && dm >= 0 && dm <= 200) { o.fk = o.x.ultCorte; o.x.ultCorte = m.ultCorte; o.msFix = true; } });
+  // El Excel de caña trae «Z5» en todas las suertes: la zona sale del maestro (la suerte o, si es nueva, su hacienda: 4 primeros
+  // dígitos). La Luisa, Gertrudis y Lagunas Bengala (3124 a 3126) no están en el maestro: son Zona 1 (Luis, 22 dic 2026)
+  const zonaHac = {'3124':'1', '3125':'1', '3126':'1'}; ms.forEach(x => { const h = String(x.s).slice(0, 4); if (x.zona != null && !zonaHac[h]) zonaHac[h] = x.zona; });
   CA.forEach(c => { const o = out.find(y => y.x.s === c.s && (misma(y.x.ultCorte, c.f) || (c.ini && misma(y.x.ultCorte, c.ini))));
     if (o) { if (o.x.ultCorte !== c.f) { o.fk = o.fk || o.x.ultCorte; o.x.ultCorte = c.f; } o.cana = c; return; }
     if (out.some(y => y.x.s === c.s && labDias(c.f, y.x.ultCorte) > 20)) return;   // el control ya trae una cosecha posterior
     const m = porCod[c.s] || {};
-    out.push({x:{s:c.s, hac:m.hac || c.hac || '', zona:m.zona ?? c.z, area:c.a ?? m.area, variedad:m.variedad, nCorte:m.nCorte ?? c.nc, ultCorte:c.f, zonaAgro:m.zonaAgro},
+    out.push({x:{s:c.s, hac:m.hac || c.hac || '', zona:m.zona ?? zonaHac[c.s.slice(0, 4)] ?? (c.z === 5 ? undefined : c.z), area:c.a ?? m.area, variedad:m.variedad, nCorte:m.nCorte ?? c.nc, ultCorte:c.f, zonaAgro:m.zonaAgro},
       bd:null, fuente:'cana', i:9e5, cana:c, fk:c.ini && c.ini !== c.f ? c.ini : undefined}); });
   const renov = new Set((DB.lotes || []).map(l => l.s + '|' + norm(l.h)));
   ms.filter(x => x.ultCorte && x.estado !== 'PROCESO' && /^(CAÑA|SEMILLA)$/i.test(x.uso || '') && !renov.has(x.s + '|' + norm(x.hac)))
