@@ -1789,3 +1789,20 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 .lab-fx select.on{border-color:#2563eb;background:#eff6ff;font-weight:700}
 .lab-limpiar{border:1px solid #fca5a5;border-radius:8px;padding:8px 12px;background:#fff;color:#b91c1c;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .lab-limpiar:disabled{border-color:var(--bdr);color:var(--muted);opacity:.6;cursor:default}
+/* Control labores: 🗓️ Ruta por mes */
+.lab-rm-btn{background:linear-gradient(135deg,#6d28d9,#a855f7) !important}
+.rm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-bottom:16px}
+.rm-tile{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--bdr);border-top:4px solid var(--c);border-radius:12px;background:#fff;font:inherit;color:#0f172a;text-align:left;cursor:pointer}
+.rm-tile:hover{background:#f8fafc}
+.rm-tile.on{box-shadow:0 0 0 2px var(--c)}
+.rm-tile small{color:#64748b;font-size:11.5px}
+.rm-t{font-size:16px;font-weight:800;color:var(--c)}
+.rm-v{margin:6px 0;font-size:13px;color:#334155}
+.rm-v b{font-size:23px;color:#0f172a}
+.rm-l{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#334155}
+.rm-l i{font-style:normal}
+.rm-z{margin-top:5px;padding-top:6px;border-top:1px dashed var(--bdr)}
+.rp-t .rm-g td{background:color-mix(in srgb,var(--c) 9%,#fff);border-left:5px solid var(--c);padding:8px 10px;font-size:13px}
+.rm-g span{color:#475569;font-size:12px}
+.lab-cos button.lab-cos-x{border-color:#fca5a5;color:#b91c1c}
+.lab-cos button.lab-cos-x:disabled{border-color:var(--bdr);color:var(--muted);opacity:.6;cursor:default}

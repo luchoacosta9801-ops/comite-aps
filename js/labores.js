@@ -347,7 +347,7 @@ function labRenderTabla(cont){
   const T0 = labSuertes(), P = labPar(), T = T0.filter(o => labCosPasa(o)), L = labFiltradas(verQ ? TQ : T), hoy = labHoy(), M = maestroSuertes();
   // Selector de arriba: cosechadas + en cosecha / solo cosechadas / solo en cosecha (con suertes y área en proceso de cada una)
   const enProc = A => A.filter(o => !o.cierre), cosCue = (f, h) => { const A = enProc(T0.filter(f)); return `${A.length} · ${msN(sum(A, h || (o => o.x.area || 0)), 0)} ha`; };
-  const cosSel = `<div class="lab-cos" title="Suertes del control según la cosecha (Excel de caña ingresada). Cambia todo el panel: recuadros, botones y tabla.">${[['', '🌾 Cosechadas + en cosecha', o => true], ['cos', '✅ Solo cosechadas', o => !labEnCos(o)], ['enc', '🚛 Solo en cosecha', labEnCos], ['sin7', '⏳ Cosechadas +7 días sin ninguna labor', labSinLabor7], ['rotok', '🌱 Listas para fertilizar', o => (labE.cos === 'enc' || labCosBase(o)) && LAB_LIS.rotok.pend(o), o => labHa(o, LAB_FERT)], ['rotar', '🚜 Listas para roturar', o => (labE.cos === 'enc' || labCosBase(o)) && LAB_LIS.rotar.pend(o)]].map(([v, t, f, h]) => `<button type="button" class="${(LAB_COS_LAB[v] ? labE.lis.includes(v) : v ? labE.cos === v : !labE.cos && !labE.lis.length) ? 'on' : ''}" data-lab-cos="${v}"${v === 'rotok' ? ' title="Fertilización pendiente solo de las suertes con la roturación completa: 1ra y 2da hechas, la única hecha, o las que no se roturan"' : v === 'rotar' ? ' title="Suertes completamente cosechadas que tienen pendiente alguna roturación (1ra, 2da o única). Las que todavía se están cosechando no salen"' : ''}>${t} <small>${cosCue(f, h)}</small></button>`).join('')}</div>`;
+  const cosSel = `<div class="lab-cos" title="Suertes del control según la cosecha (Excel de caña ingresada). Cambia todo el panel: recuadros, botones y tabla.">${[['', '🌾 Cosechadas + en cosecha', o => true], ['cos', '✅ Solo cosechadas', o => !labEnCos(o)], ['enc', '🚛 Solo en cosecha', labEnCos], ['sin7', '⏳ Cosechadas +7 días sin ninguna labor', labSinLabor7], ['rotok', '🌱 Listas para fertilizar', o => (labE.cos === 'enc' || labCosBase(o)) && LAB_LIS.rotok.pend(o), o => labHa(o, LAB_FERT)], ['rotar', '🚜 Listas para roturar', o => (labE.cos === 'enc' || labCosBase(o)) && LAB_LIS.rotar.pend(o)]].map(([v, t, f, h]) => `<button type="button" class="${(LAB_COS_LAB[v] ? labE.lis.includes(v) : v ? labE.cos === v : !labE.cos && !labE.lis.length) ? 'on' : ''}" data-lab-cos="${v}"${v === 'rotok' ? ' title="Fertilización pendiente solo de las suertes con la roturación completa: 1ra y 2da hechas, la única hecha, o las que no se roturan"' : v === 'rotar' ? ' title="Suertes completamente cosechadas que tienen pendiente alguna roturación (1ra, 2da o única). Las que todavía se están cosechando no salen"' : ''}>${t} <small>${cosCue(f, h)}</small></button>`).join('')}<button type="button" class="lab-cos-x" data-lab-cos="" ${labE.cos || labE.lis.length ? '' : 'disabled'} title="Quitar de una todos los botones prendidos de esta fila">✕ Borrar</button></div>`;
   const ha = A => sum(A, o => o.x.area || 0), haL = (A, Lb) => sum(A, o => labHa(o, Lb));
   const hacs = [...new Set(T.map(o => o.x.hac).filter(Boolean))].sort();
   const opt = (v, t, s) => `<option value="${esc(v)}" ${s === v ? 'selected' : ''}>${esc(t)}</option>`;
@@ -501,6 +501,7 @@ Cerradas (no suman en proceso): ${T.filter(o => o.cierre).length} suertes · ${m
         <button type="button" class="lab-limpiar" data-lab-limpia="*" ${LAB_FILTROS.some(k => labE[k]) ? '' : 'disabled'} title="Quita todos los filtros de esta fila (búsqueda, zona, hacienda, edad, despaje e implemento)">🧹 Borrar filtros</button>
         <select id="lab-orden" title="Orden">${opt('corte', 'Días después de cosecha: mayor a menor', labE.orden)}${opt('nuevas', 'Días después de cosecha: menor a mayor', labE.orden)}${opt('excel', 'Orden del Excel', labE.orden)}${opt('hac', 'Por hacienda', labE.orden)}${opt('area', 'Por área', labE.orden)}</select>
         <button type="button" class="lab-ind-btn" data-lab-ind title="Gráficos de lo que muestra la tabla (con estos filtros)">📊 Indicadores</button>
+        <button type="button" class="lab-ind-btn lab-rm-btn" data-lab-rm title="Qué suertes deben quedar fertilizadas este mes (más de ${LAB_RUTA_DIAS} días después de cosecha) y cuáles van para el siguiente (0 a ${LAB_RUTA_DIAS})">🗓️ Ruta por mes</button>
         <button type="button" class="lab-ind-btn lab-rp-btn" data-lab-rp title="Todo lo realizado y lo pendiente por labor, con fechas y si fue oportuna o tardía (con Excel)">📋 Realizado y pendiente</button>
         <button type="button" class="lab-ind-btn lab-ab-btn" data-lab-ab title="Para cuántas hectáreas y días alcanzan los bultos de abono disponibles, repartidos por zona según el área pendiente de fertilizar">🌱 Abono</button>
         <button type="button" class="lab-pg-btn" data-lab-pg title="Suertes enviadas a la programación de la semana: labor, contratista, área y día">📅 Programación semanal <b>${(labProg()[semPg] || []).length}</b></button></div>
@@ -904,6 +905,7 @@ q('labores').addEventListener('click', e => {
   const fi = t.closest('[data-lab-ficha]'); if (fi) { e.preventDefault(); labFicha(fi.dataset.labFicha); return; }
   if (t.closest('[data-lab-ind]')) { labIndicadores(); return; }
   if (t.closest('[data-lab-rp]')) { labRealizado(); return; }
+  if (t.closest('[data-lab-rm]')) { labRutaMes(); return; }
   if (t.closest('[data-lab-ab]')) { labAbono(); return; }
   if (t.closest('[data-lab-pg]')) { labProgramacion(); return; }
   const env = t.closest('[data-lab-env]'); if (env) { const Ls = labSelLb(), k0 = env.dataset.labEnv;
@@ -1592,6 +1594,121 @@ function labRpEventos(e){
   e.addEventListener('input', ev => { if (ev.target.id !== 'rp-txt') return; labE.rp.txt = ev.target.value; clearTimeout(espera);
     espera = setTimeout(() => { const pos = ev.target.selectionStart; labRealizado(); const i = document.getElementById('rp-txt'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }, 300); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && e.innerHTML) labRpCerrar(); });
+}
+
+// ── 🗓️ Ruta por mes: qué suertes deben quedar con la fertilización terminada este mes y cuáles pasan al siguiente ──
+// Este mes: más de LAB_RUTA_DIAS días después de cosecha; mes siguiente: de 0 a LAB_RUTA_DIAS (también las que se están cosechando).
+// Solo suertes en proceso con la fertilización pendiente. Las que tienen corte de 2025 (fecha por corregir) van aparte: su edad no es real.
+const LAB_RUTA_DIAS = 45;
+const LAB_MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const labRmDef = () => ({mes:'', hac:'', z:'', est:'', txt:''});
+function labRmMeses(){
+  const h = labHoy(), y = +h.slice(0, 4), m = +h.slice(5, 7) - 1, n = (m + 1) % 12, y2 = m === 11 ? y + 1 : y, cap = t => t[0].toUpperCase() + t.slice(1);
+  return [{k:'a', n:`${cap(LAB_MESES[m])} ${y}`, d:`más de ${LAB_RUTA_DIAS} días después de cosecha`, col:'#c2410c', ico:'🔥'},
+    {k:'b', n:`${cap(LAB_MESES[n])} ${y2}`, d:`de 0 a ${LAB_RUTA_DIAS} días después de cosecha`, col:'#1d4ed8', ico:'🌱'},
+    {k:'x', n:'Fecha de corte por corregir', d:'tienen corte de 2025, por eso su edad no es real', col:'#64748b', ico:'⚠️'}];
+}
+function labRmFilas(){
+  return labSuertes().filter(o => !o.cierre && labFertPend(o)).map(o => { const x = o.reg.fert || {}, comp = labRotInfo(o).comp, enc = labEnCos(o);
+    return {o, k:!enc && (labCorteRef(o) < LAB_PROM_DESDE || o.dd > 200) ? 'x' : o.dd > LAB_RUTA_DIAS ? 'a' : 'b', ha:+labHa(o, LAB_FERT) || 0, enc, lista:comp && !enc, contr:x.contr || '', prog:x.p || ''}; })
+    .sort((a, b) => b.o.dd - a.o.dd || a.o.x.s.localeCompare(b.o.x.s));
+}
+const labRmSinMes = F => { const f = labE.rm, t = norm(f.txt || ''); return F.filter(x => (!f.hac || x.o.x.hac === f.hac) && (!f.z || String(x.o.x.zona) === f.z)
+  && (!f.est || (f.est === 'lista' ? x.lista : f.est === 'enc' ? x.enc : f.est === 'prog' ? !!x.prog : !x.lista && !x.enc))
+  && (!t || norm(`${x.o.x.s} ${msHacN(x.o.x.hac)} ${x.contr}`).includes(t))); };
+const labRmZonas = F => [...new Set(['1', '2', ...F.map(x => String(x.o.x.zona ?? ''))])].sort((a, b) => !a - !b || a.localeCompare(b));   // también las que no son 1 o 2 (caña ingresada trae Z5)
+const labRmHa = A => sum(A, x => x.ha);
+const labRmEst = (x, L) => { const s = labEstado(x.o, L), E = LAB_EST[s.e]; return {t:s.n || E.n, tit:s.t, col:E.col, bg:E.bg, atr:s.e === 'vencida'}; };
+const labRmEl = () => { let e = document.getElementById('lab-rm'); if (!e) { e = document.createElement('div'); e.id = 'lab-rm'; document.body.appendChild(e); labRmEventos(e); } return e; };
+function labRutaMes(){
+  labE.rm = labE.rm || labRmDef();
+  const el = labRmEl(), f = labE.rm, F = labRmFilas(), B = labRmSinMes(F), M = labRmMeses().filter(m => m.k !== 'x' || F.some(x => x.k === 'x'));
+  const sc = el.querySelector('.rp-tw') ? el.querySelector('.rp-tw').scrollTop : 0;
+  const u = A => `<b>${A.length}</b> · ${msN(labRmHa(A), 1)} ha`;
+  const tiles = M.map(m => { const A = B.filter(x => x.k === m.k), li = A.filter(x => x.lista), en = A.filter(x => x.enc), fa = A.filter(x => !x.lista && !x.enc), z = labRmZonas(A).map(n => [n ? 'Zona ' + n : 'Sin zona', A.filter(x => String(x.o.x.zona ?? '') === n)]);
+    return `<button type="button" class="rm-tile${f.mes === m.k ? ' on' : ''}" style="--c:${m.col}" data-rm-mes="${m.k}" title="Ver solo estas suertes en la tabla">
+      <span class="rm-t">${m.ico} ${m.n}</span><small>${m.d}</small>
+      <span class="rm-v"><b>${msN(labRmHa(A), 1)} ha</b> por fertilizar · ${A.length} suertes</span>
+      <span class="rm-l"><i>✅ Listas para fertilizar</i><span>${u(li)}</span></span>
+      <span class="rm-l"><i>🚜 Les falta roturación</i><span>${u(fa)}</span></span>
+      ${en.length ? `<span class="rm-l"><i>🌾 Se están cosechando</i><span>${u(en)}</span></span>` : ''}
+      ${z.map(([n, Z], i) => `<span class="rm-l${i ? '' : ' rm-z'}"><i>${n}</i><span>${u(Z)}</span></span>`).join('')}</button>`; }).join('');
+  const opt = (v, t, s) => `<option value="${esc(v)}" ${s === v ? 'selected' : ''}>${esc(t)}</option>`, hacs = [...new Set(F.map(x => x.o.x.hac).filter(Boolean))].sort();
+  const chip = (x, L) => { const s = labRmEst(x, L); return `<td><span class="lab-chip" style="color:${s.col};background:${s.bg}" title="${esc(s.tit || '')}">${esc(s.t)}</span>${s.atr ? '<small class="lab-atr">atrasada</small>' : ''}</td>`; };
+  let n = 0;
+  const cuerpo = M.filter(m => !f.mes || f.mes === m.k).map(m => { const A = B.filter(x => x.k === m.k); if (!A.length) return '';
+    return `<tr class="rm-g" style="--c:${m.col}"><td colspan="11">${m.ico} <b>${m.n}</b> <span>${A.length} suertes · <b>${msN(labRmHa(A), 1)} ha</b> · ${m.d}</span></td></tr>`
+      + A.map(x => `<tr><td class="n">${++n}</td><td class="b">${esc(x.o.x.s)}</td><td>${esc(msHacN(x.o.x.hac))}</td><td>${esc(x.o.x.zona ?? '')}</td><td class="n">${msN(x.ha, 2)}</td><td>${x.enc ? '🌾 en cosecha' : labF(x.o.x.ultCorte)}</td><td class="n b">${x.o.dd}</td>${LAB_LABORES.map(L => chip(x, L)).join('')}<td>${esc(x.contr) || '<span class="meta">—</span>'}${x.prog ? `<small class="lab-t">prog. ${labF(x.prog)}</small>` : ''}</td></tr>`).join(''); }).join('');
+  const V = B.filter(x => !f.mes || x.k === f.mes);
+  el.innerHTML = `<div class="ms-fondo li-fondo" data-rm-cerrar><div class="ms-ficha li-modal rp-modal" role="dialog" aria-label="Ruta por mes">
+    <div class="ms-fh"><div><b>🗓️ Ruta por mes · Fertilización</b><small>Suertes que deben quedar con la fertilización terminada en cada mes, según los días después de cosecha a hoy (${labF(labHoy())})</small></div><button type="button" class="ms-x" data-rm-cerrar title="Cerrar (Esc)">✕</button></div>
+    <div class="ms-cuerpo">
+      <div class="rm-tiles">${tiles}</div>
+      <div class="rp-fil">
+        <input type="search" id="rm-txt" class="rp-buscar" placeholder="Buscar suerte, hacienda o contratista…" value="${esc(f.txt)}">
+        <select data-rm-f="mes">${opt('', 'Todos los meses', f.mes)}${M.map(m => opt(m.k, m.n, f.mes)).join('')}</select>
+        <select data-rm-f="hac">${opt('', 'Todas las haciendas', f.hac)}${hacs.map(h => opt(h, msHacN(h), f.hac)).join('')}</select>
+        <select data-rm-f="z">${opt('', 'Zona', f.z)}${labRmZonas(F).filter(Boolean).map(z => opt(z, 'Zona ' + z, f.z)).join('')}</select>
+        <select data-rm-f="est">${opt('', 'Listas y por roturar', f.est)}${opt('lista', '✅ Listas para fertilizar', f.est)}${opt('falta', '🚜 Les falta roturación', f.est)}${opt('enc', '🌾 Se están cosechando', f.est)}${opt('prog', '📅 Con fecha programada', f.est)}</select>
+        <button type="button" class="lab-limpiar" data-rm-limpiar ${Object.values(f).some(Boolean) ? '' : 'disabled'}>🧹 Borrar filtros</button>
+        <button type="button" class="lab-ind-btn" data-rm-excel title="Descargar en Excel lo que muestra la tabla">⬇️ Excel</button>
+        <button type="button" class="lab-ind-btn lab-rp-btn" data-rm-imp title="Imprimir o guardar en PDF">🖨 Imprimir</button></div>
+      <div class="rp-res"><b>${V.length}</b> suertes · <b>${msN(labRmHa(V), 1)} ha</b> por fertilizar</div>
+      <div class="rp-tw"><table class="sim-t rp-t"><thead><tr><th class="n">#</th><th>Suerte</th><th>Hacienda</th><th>Z</th><th class="n">Ha</th><th>Cosechada</th><th class="n" title="Días después de cosecha a hoy">Días</th>${LAB_LABORES.map(L => `<th>${L.ico} ${L.c}</th>`).join('')}<th>Contratista fertiliz.</th></tr></thead>
+        <tbody>${cuerpo || '<tr><td colspan="11" class="nores">Nada con esos filtros.</td></tr>'}</tbody></table></div>
+      <p class="meta lf-ayuda">Solo suertes en proceso con la fertilización pendiente. La lista se mueve con los días: cuando una suerte pasa de ${LAB_RUTA_DIAS} días, sube al mes actual.${F.some(x => x.k === 'x') ? ' Las de «Fecha de corte por corregir» se acomodan solas al traer el último maestro (📚 Maestro de suertes).' : ''}</p>
+    </div></div></div>`;
+  if (sc) el.querySelector('.rp-tw').scrollTop = sc;
+}
+function labRmCerrar(){ const e = document.getElementById('lab-rm'); if (e) e.innerHTML = ''; }
+const labRmFalta = x => x.enc ? 'Se está cosechando' : x.lista ? 'Lista para fertilizar' : 'Falta roturación';
+function labRmFiltroTxt(){ const f = labE.rm; return [f.z ? 'Zona ' + f.z : '', f.hac ? msHacN(f.hac) : '', {lista:'Listas para fertilizar', falta:'Les falta roturación', enc:'Se están cosechando', prog:'Con fecha programada'}[f.est] || '', f.txt ? `«${f.txt}»` : ''].filter(Boolean).join(' · '); }
+const labRmGrupos = () => { const f = labE.rm, B = labRmSinMes(labRmFilas()); return labRmMeses().filter(m => !f.mes || f.mes === m.k).map(m => ({m, A:B.filter(x => x.k === m.k)})).filter(g => g.A.length); };
+function labRmExcel(){
+  const G = labRmGrupos(); if (!G.length) { toast('No hay suertes con esos filtros'); return; }
+  cargarXLSX().then(X => { const wb = X.utils.book_new(), r2 = v => +(+v).toFixed(2), zs = labRmZonas(G.flatMap(g => g.A)), z = A => zs.map(n => r2(labRmHa(A.filter(x => String(x.o.x.zona ?? '') === n))));
+    const res = [['Ruta por mes · Fertilización', ''], ['Fecha', labHoy()], ['Filtros', labRmFiltroTxt() || 'Ninguno'], [],
+      ['Mes', 'Criterio', 'Suertes', 'Ha por fertilizar', 'Ha listas para fertilizar', 'Ha con roturación pendiente', 'Ha cosechándose', ...zs.map(n => n ? 'Ha Zona ' + n : 'Ha sin zona')],
+      ...G.map(({m, A}) => [m.n, m.d, A.length, r2(labRmHa(A)), r2(labRmHa(A.filter(x => x.lista))), r2(labRmHa(A.filter(x => !x.lista && !x.enc))), r2(labRmHa(A.filter(x => x.enc))), ...z(A)])];
+    const w0 = X.utils.aoa_to_sheet(res); w0['!cols'] = [28, 44, 9, 16, 22, 24, 16, 11, 11].map(w => ({wch:w})); X.utils.book_append_sheet(wb, w0, 'Resumen');
+    G.forEach(({m, A}) => { const filas = [['Suerte', 'Hacienda', 'Zona', 'Ha por fertilizar', 'Variedad', 'Cosechada', 'Días después de cosecha', ...LAB_LABORES.map(L => L.n), 'Situación', 'Contratista fertilización', 'Fertilización programada'],
+        ...A.map(x => [x.o.x.s, msHacN(x.o.x.hac), x.o.x.zona ?? '', r2(x.ha), x.o.x.variedad || '', x.enc ? 'En cosecha' : x.o.x.ultCorte || '', x.o.dd, ...LAB_LABORES.map(L => { const s = labRmEst(x, L); return s.t + (s.atr ? ' (atrasada)' : ''); }), labRmFalta(x), x.contr, x.prog])];
+      const ws = X.utils.aoa_to_sheet(filas); ws['!cols'] = [10, 16, 6, 14, 14, 12, 12, 20, 20, 20, 22, 24, 14].map(w => ({wch:w}));
+      ws['!autofilter'] = {ref:X.utils.encode_range({s:{r:0, c:0}, e:{r:filas.length - 1, c:filas[0].length - 1}})}; X.utils.book_append_sheet(wb, ws, m.n.slice(0, 31)); });
+    X.writeFile(wb, `ruta-por-mes-${labHoy()}.xlsx`); toast('⬇️ Excel de la ruta por mes');
+  }).catch(e => toast('⚠ No se pudo armar el Excel: ' + (e.message || e)));
+}
+function labRmImprimirHTML(){
+  const G = labRmGrupos(), ft = labRmFiltroTxt();
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ruta por mes ${labHoy()}</title><style>
+    body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;margin:24px}h1{font-size:20px;margin:0}p{margin:4px 0 14px;color:#475569;font-size:13px}
+    h2{font-size:16px;margin:18px 0 6px;padding:6px 10px;border-left:5px solid var(--c);background:#f8fafc}h2 span{font-weight:500;color:#475569;font-size:12.5px}
+    table{width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:6px}th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left}th{background:#f1f5f9}td.n{text-align:right}tr{break-inside:avoid}
+    .firma{margin-top:28px;font-size:12px;color:#475569}@media print{body{margin:10mm}h2{break-after:avoid}}</style></head><body>
+    <h1>🗓️ Ruta por mes · Fertilización</h1><p>Riopaila Agrícola S.A. · Control labores campo · ${labF(labHoy())}${ft ? ' · ' + esc(ft) : ''}</p>
+    ${G.map(({m, A}) => `<h2 style="--c:${m.col}">${m.ico} ${m.n} <span>· ${A.length} suertes · ${msN(labRmHa(A), 1)} ha por fertilizar (${msN(labRmHa(A.filter(x => x.lista)), 1)} listas) · ${m.d}</span></h2>
+      <table><thead><tr><th>#</th><th>Suerte</th><th>Hacienda</th><th>Z</th><th>Ha</th><th>Cosechada</th><th>Días</th>${LAB_LABORES.map(L => `<th>${L.n}</th>`).join('')}<th>Contratista</th></tr></thead><tbody>
+      ${A.map((x, i) => `<tr><td class="n">${i + 1}</td><td><b>${esc(x.o.x.s)}</b></td><td>${esc(msHacN(x.o.x.hac))}</td><td>${esc(x.o.x.zona ?? '')}</td><td class="n">${msN(x.ha, 2)}</td><td>${x.enc ? 'En cosecha' : labF(x.o.x.ultCorte)}</td><td class="n">${x.o.dd}</td>${LAB_LABORES.map(L => { const s = labRmEst(x, L); return `<td>${esc(s.t)}${s.atr ? ' <small>(atrasada)</small>' : ''}</td>`; }).join('')}<td>${esc(x.contr)}</td></tr>`).join('')}</tbody></table>`).join('')}
+    <div class="firma">Elaborado por: Luis Acosta · Especialista de Ingeniería Agrícola y Operaciones Campo</div>
+    <script>setTimeout(() => print(), 300)<\/script></body></html>`;
+}
+function labRmImprimir(){
+  if (!labRmGrupos().length) { toast('No hay suertes con esos filtros'); return; }
+  const v = window.open('', '_blank'); if (!v) { toast('⚠ El navegador bloqueó la ventana de impresión'); return; }
+  v.document.write(labRmImprimirHTML()); v.document.close();
+}
+function labRmEventos(e){
+  e.addEventListener('click', ev => { const t = ev.target;
+    if (t.matches('[data-rm-cerrar]') || t.closest('.ms-x')) { labRmCerrar(); return; }
+    const m = t.closest('[data-rm-mes]'); if (m) { labE.rm.mes = labE.rm.mes === m.dataset.rmMes ? '' : m.dataset.rmMes; labRutaMes(); return; }
+    if (t.closest('[data-rm-limpiar]')) { labE.rm = labRmDef(); labRutaMes(); return; }
+    if (t.closest('[data-rm-excel]')) { labRmExcel(); return; }
+    if (t.closest('[data-rm-imp]')) labRmImprimir(); });
+  e.addEventListener('change', ev => { const k = ev.target.dataset.rmF; if (!k) return; labE.rm[k] = ev.target.value; labRutaMes(); });
+  let espera = 0;
+  e.addEventListener('input', ev => { if (ev.target.id !== 'rm-txt') return; labE.rm.txt = ev.target.value; clearTimeout(espera);
+    espera = setTimeout(() => { if (!e.innerHTML) return; const pos = ev.target.selectionStart; labRutaMes(); const i = document.getElementById('rm-txt'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }, 300); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && e.innerHTML) labRmCerrar(); });
 }
 
 // Resumen para el Inge Virtual y la tarjeta del portal
