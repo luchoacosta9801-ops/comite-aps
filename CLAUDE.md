@@ -169,3 +169,4 @@ eddidrica.shp, NOM1_DRENA); rios = reddidrica, canales = «canales de riego y dr
 - Caña ingresada: el Excel trae «Z5» en todas; en labSuertes la zona sale del maestro (suerte o hacienda, 4 primeros dígitos) y 3124/3125/3126 (Bengala) son Zona 1 (22 dic 2026).
 - Encabezado (22 dic 2026): la firma de Luis se quitó de arriba; en su lugar #hdr-saludo → saludoHdr() (acceso.js) saluda según hora y accSesion(); sin sesión y con MODO_EDICION es Luis.
 - APS · 📅 Fechas de labores (22 dic 2026): #btn-fechas-aps → apsFechasInforme() al final de app.js (modal #aps-fi, estado apfE). Lee y escribe DB.fechasAps con apsFechaPoner() (compartida con la columna Fecha realizada; no acepta fechas futuras).
+- Reloj del PC adelantado (22 dic 2026): en localhost loadDB solo acepta lo guardado si meta.corte es igual al de datos.js; antes un corte «del futuro» hacía que lo viejo pisara lo publicado en línea (devolvió el maestro del comité).

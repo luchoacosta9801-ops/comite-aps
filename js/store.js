@@ -69,7 +69,9 @@ function loadDB(){
       // (o uno igual/más nuevo: recién publicado desde aquí, mientras Pages termina de actualizar)
       const iso = c => /^\d{4}-\d{2}-\d{2}T/.test(String(c || ''));
       const c0 = d && d.meta && d.meta.corte, c1 = SEED.meta.corte;
-      const vigente = c0 === c1 || (iso(c0) && iso(c1) && c0 > c1);
+      // En este PC datos.js se escribe al publicar: solo vale si el corte es el mismo (con el reloj adelantado, lo
+      // viejo parecía más nuevo que lo publicado en línea y al publicar lo devolvía: 22 dic 2026)
+      const vigente = c0 === c1 || (!ES_LOCAL && iso(c0) && iso(c1) && c0 > c1);
       if (d && Array.isArray(d.lotes) && vigente) {
         DB = Object.assign(clone(SEED), d);
         try { if (!localStorage.getItem(BASE_KEY)) guardarBase(SEED); } catch (e) {}
@@ -194,7 +196,8 @@ async function mezclarConPublicado(d){
 // Envía los datos al servidor local, que escribe js/datos.js y ejecuta publicar.ps1
 function publicarDatos(mensaje, publicar = true){
   return mezclarConPublicado(clone(DB)).then(d => {
-  d.meta.corte = new Date().toISOString();   // corte nuevo: todos los navegadores lo toman
+  // corte nuevo: todos los navegadores lo toman (siempre posterior al anterior, aunque el reloj esté atrasado)
+  d.meta.corte = new Date(Math.max(Date.now(), (Date.parse(d.meta.corte) || 0) + 1000, (Date.parse(SEED.meta.corte) || 0) + 1000)).toISOString();
   return fetch(API_BASE + 'api/publicar', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Comite': '1' },
