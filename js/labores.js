@@ -294,7 +294,13 @@ const labSinLabor7 = o => !labEnCos(o) && o.dd >= 7 && !LAB_LABORES.some(L => la
 const LAB_FERT = LAB_LABORES.find(L => L.k === 'fert');
 const labFertPend = o => labPorHacer(labEstado(o, LAB_FERT).e);
 const labRotOk = o => !labEnCos(o) && labRotInfo(o).comp && !(o.cierre && labFertPend(o));
-const labCosPasa = o => !labE.cos || (labE.cos === 'rotok' ? labRotOk(o) : labE.cos === 'enc' ? labEnCos(o) : labE.cos === 'sin7' ? labSinLabor7(o) : !labEnCos(o));
+// 'rotar' = completamente cosechadas (las que aún se cosechan no); una cerrada sin roturar no cuenta como pendiente
+const labRotPend = o => LAB_LABORES.some(L => L.k !== 'fert' && labPorHacer(labEstado(o, L).e));
+const labParaRot = o => !labEnCos(o) && !(o.cierre && labRotPend(o));
+// Botones «Listas para…»: solo recortan sus labores (las demás siguen con todas las suertes)
+const LAB_COS_LAB = {rotok:['fert'], rotar:['rot', 'rotur', 'rotur2', 'unica']};
+const labCosAjena = k => !!LAB_COS_LAB[labE.cos] && !LAB_COS_LAB[labE.cos].includes(k);
+const labCosPasa = o => !labE.cos || (labE.cos === 'rotok' ? labRotOk(o) : labE.cos === 'rotar' ? labParaRot(o) : labE.cos === 'enc' ? labEnCos(o) : labE.cos === 'sin7' ? labSinLabor7(o) : !labEnCos(o));
 const labDespPasa = o => !labE.desp || (labE.desp === 'si' ? labDespajada(o) : !labDespajada(o));
 function labFiltradas(T){
   const t = norm(labE.txt), Lb = labSelLb(), est = labE.estado, cer = est === 'cerrada';
@@ -332,14 +338,14 @@ function labRenderTabla(cont){
   const T0 = labSuertes(), P = labPar(), T = T0.filter(labCosPasa), L = labFiltradas(verQ ? TQ : T), hoy = labHoy(), M = maestroSuertes();
   // Selector de arriba: cosechadas + en cosecha / solo cosechadas / solo en cosecha (con suertes y área en proceso de cada una)
   const enProc = A => A.filter(o => !o.cierre), cosCue = (f, h) => { const A = enProc(T0.filter(f)); return `${A.length} · ${msN(sum(A, h || (o => o.x.area || 0)), 0)} ha`; };
-  const cosSel = `<div class="lab-cos" title="Suertes del control según la cosecha (Excel de caña ingresada). Cambia todo el panel: recuadros, botones y tabla.">${[['', '🌾 Cosechadas + en cosecha', o => true], ['cos', '✅ Solo cosechadas', o => !labEnCos(o)], ['enc', '🚛 Solo en cosecha', labEnCos], ['sin7', '⏳ Cosechadas +7 días sin ninguna labor', labSinLabor7], ['rotok', '🌱 Listas para fertilizar', o => labRotOk(o) && labFertPend(o), o => labHa(o, LAB_FERT)]].map(([v, t, f, h]) => `<button type="button" class="${(labE.cos || '') === v ? 'on' : ''}" data-lab-cos="${v}"${v === 'rotok' ? ' title="Fertilización pendiente solo de las suertes con la roturación completa: 1ra y 2da hechas, la única hecha, o las que no se roturan"' : ''}>${t} <small>${cosCue(f, h)}</small></button>`).join('')}</div>`;
+  const cosSel = `<div class="lab-cos" title="Suertes del control según la cosecha (Excel de caña ingresada). Cambia todo el panel: recuadros, botones y tabla.">${[['', '🌾 Cosechadas + en cosecha', o => true], ['cos', '✅ Solo cosechadas', o => !labEnCos(o)], ['enc', '🚛 Solo en cosecha', labEnCos], ['sin7', '⏳ Cosechadas +7 días sin ninguna labor', labSinLabor7], ['rotok', '🌱 Listas para fertilizar', o => labRotOk(o) && labFertPend(o), o => labHa(o, LAB_FERT)], ['rotar', '🚜 Listas para roturar', o => labParaRot(o) && labRotPend(o)]].map(([v, t, f, h]) => `<button type="button" class="${(labE.cos || '') === v ? 'on' : ''}" data-lab-cos="${v}"${v === 'rotok' ? ' title="Fertilización pendiente solo de las suertes con la roturación completa: 1ra y 2da hechas, la única hecha, o las que no se roturan"' : v === 'rotar' ? ' title="Suertes completamente cosechadas que tienen pendiente alguna roturación (1ra, 2da o única). Las que todavía se están cosechando no salen"' : ''}>${t} <small>${cosCue(f, h)}</small></button>`).join('')}</div>`;
   const ha = A => sum(A, o => o.x.area || 0), haL = (A, Lb) => sum(A, o => labHa(o, Lb));
   const hacs = [...new Set(T.map(o => o.x.hac).filter(Boolean))].sort();
   const opt = (v, t, s) => `<option value="${esc(v)}" ${s === v ? 'selected' : ''}>${esc(t)}</option>`;
   const nRep = T.filter(o => o.fuente === 'reporte').length, nMs = T.length - nRep;
   // KPI por labor
-  // «🌱 Listas para fertilizar» solo recorta la fertilización: los recuadros de roturación siguen con todas las suertes
-  const TK = T, kpi = LAB_LABORES.map(Lb => { const T = labE.cos === 'rotok' && Lb.k !== 'fert' ? T0 : TK, E = T.map(o => labEstado(o, Lb).e), cuenta = e => T.filter((o, i) => E[i] === e);
+  // «Listas para fertilizar / roturar» solo recortan sus labores: los demás recuadros siguen con todas las suertes
+  const TK = T, kpi = LAB_LABORES.map(Lb => { const T = labCosAjena(Lb.k) ? T0 : TK, E = T.map(o => labEstado(o, Lb).e), cuenta = e => T.filter((o, i) => E[i] === e);
     const urg = T.filter((o, i) => labPorHacer(E[i])), ven = T.filter((o, i) => E[i] === 'vencida' || E[i] === 'atrasada');
     // Recuadro compacto: ha pendientes, barra realizadas / pendientes / sin dato y una línea corta (el detalle va en el globo)
     // Las que no aplican (plantillas que no se roturan, 2da de una roturación única) no cuentan en la barra
@@ -416,7 +422,7 @@ function labRenderTabla(cont){
       ${ord.length ? `<tfoot><tr><td colspan="4">Total · ${ord.length} suertes</td><td class="n b">${msN(ha(ord), 2)}</td><td colspan="${6 + LAB_LABORES.length}"></td></tr></tfoot>` : ''}</table>`;
   // Selector de labor (cuántas suertes pendientes tiene cada una con los demás filtros)
   // Botones: Todas · Roturación (toda junta) · 1ra · 2da · Única · Fertilización
-  const pendDe = v => (labE.cos === 'rotok' && v !== 'fert' ? T0 : T).filter(o => !o.cierre && labDespPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && labSelPasa(o, v)
+  const pendDe = v => (labCosAjena(v) ? T0 : T).filter(o => !o.cierre && labDespPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && labSelPasa(o, v)
     && (labSelLb(v) ? labPorHacer(labEstado(o, labSelLb(v)).e) : labSelLabs(v).some(L => labPorHacer(labEstado(o, L).e)))).length;
   const BOT = [['rot', LAB_SEL_EXTRA.rot], ['rotur', null], ['rotur2', null], ['unica', LAB_SEL_EXTRA.unica], ['fert', null]].map(([v, x]) => { const L = x || LAB_LABORES.find(y => y.k === v); return {v, n:L.n, ico:L.ico, col:L.col}; });
   const selector = `<div class="lab-seg"><button type="button" class="${!labE.labor ? 'on' : ''}" data-lab-labor="">Todas</button>${BOT.map(b => `<button type="button" class="${labE.labor === b.v ? 'on' : ''}${b.v === 'rot' ? ' lab-seg-rot' : ''}" style="--c:${b.col}" data-lab-labor="${b.v}" title="${pendDe(b.v)} suertes pendientes${b.v === 'rot' ? ' de alguna roturación (1ra, 2da o única)' : b.v === 'rotur' ? ' (sin las de roturación única)' : ''}">${b.ico} ${b.n}</button>`).join('')}</div>`;
@@ -873,8 +879,8 @@ q('labores').addEventListener('click', e => {
   if (trS && MODO_EDICION && (e.ctrlKey || e.metaKey || e.shiftKey) && !t.closest('input,select,textarea')) { e.preventDefault(); labSelClic(trS, e.shiftKey); return; }
   const ir = t.closest('[data-ir]'); if (ir) { irA(ir.dataset.ir); return; }
   const cs = t.closest('[data-lab-cos]'); if (cs) { const v = cs.dataset.labCos;
-    // «Listas para fertilizar» abre Fertilización · Pendientes; al salir de ese botón se vuelve a «Todas»
-    if (v === 'rotok') { labE.labor = 'fert'; labE.estado = 'pend'; } else if (labE.cos === 'rotok') { labE.labor = ''; labE.estado = ''; }
+    // «Listas para…» abre su labor en Pendientes; al salir de ese botón se vuelve a «Todas»
+    if (LAB_COS_LAB[v]) { labE.labor = LAB_COS_LAB[v][0]; labE.estado = 'pend'; } else if (LAB_COS_LAB[labE.cos]) { labE.labor = ''; labE.estado = ''; }
     labE.cos = v; renderLabores(); return; }
   const fi = t.closest('[data-lab-ficha]'); if (fi) { e.preventDefault(); labFicha(fi.dataset.labFicha); return; }
   if (t.closest('[data-lab-ind]')) { labIndicadores(); return; }
@@ -915,9 +921,9 @@ q('labores').addEventListener('click', e => {
   if (t.closest('[data-lab-quitar]')) { if (confirm('¿Quitar el Excel de labores pendientes? Quedan solo las suertes cosechadas según el maestro (lo anotado en las fichas no se borra).')) modCambio(() => { delete DB.levante; }); return; }
   const lb = t.closest('[data-lab-labor]');
   const es = t.closest('[data-lab-est]'); if (es) { labE.estado = es.dataset.labEst; renderLabores(); return; }
-  // Al pasar a otra labor se sale de «Listas para fertilizar» (ahí la roturación saldría en 0)
-  if (lb && labE.cos === 'rotok' && lb.dataset.labLabor !== 'fert') { labE.cos = ''; if (!lb.dataset.labLabor) labE.estado = ''; }
-  if (lb) { labE.labor = lb.dataset.labLabor; if (lb.hasAttribute('data-lab-ir')) labE.estado = ''; renderLabores(); if (lb.hasAttribute('data-lab-ir')) q('lab-tabla').scrollIntoView({block:'start', behavior:'smooth'}); return; }
+  // Al pasar a una labor que no es de «Listas para…», se sale de ese filtro
+  if (lb && labCosAjena(lb.dataset.labLabor)) { labE.cos = ''; if (!lb.dataset.labLabor) labE.estado = ''; }
+  if (lb) { labE.labor = lb.dataset.labLabor; if (lb.hasAttribute('data-lab-ir')) labE.estado = LAB_COS_LAB[labE.cos] ? 'pend' : ''; renderLabores(); if (lb.hasAttribute('data-lab-ir')) q('lab-tabla').scrollIntoView({block:'start', behavior:'smooth'}); return; }
   const h = t.closest('[data-lab-hoy]'); if (h) { labPoner(h.dataset.labHoy, h.dataset.labk, 'r', labHoy()); return; }
   const b = t.closest('[data-lab-bloque]');
   if (b) { const [k, campo] = b.dataset.labBloque.split('|'), Lb = LAB_LABORES.find(x => x.k === k), fe = (q('lab-pf') || {}).value; if (!fe) { toast('⚠ Elige la fecha'); return; }
