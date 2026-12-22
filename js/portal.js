@@ -4,7 +4,7 @@
 // DB.ppto2027, que se publican en datos.js como el resto.
 
 const VISTAS = {
-  portal:     {hash:'#inicio',     titulo:'Ingeniería Agrícola y Operaciones Campo', sub:'Riopaila Agrícola S.A.',     doc:'Ingeniería Agrícola y Operaciones Campo · Riopaila Agrícola'},
+  portal:     {hash:'#inicio',     titulo:'Ingeniería Agrícola y Operaciones Campo', sub:'Riopaila Agrícola S.A. - Coordinación de Ingeniería Agrícola y Labores Campo',     doc:'Ingeniería Agrícola y Operaciones Campo · Riopaila Agrícola'},
   aps:        {hash:'#aps',        titulo:'Comité APS · Dashboard',  sub:'Renovación y siembra · Riopaila Agrícola', doc:'Comité APS · Dashboard Ejecutivo'},
   simulador:  {hash:'#simulador',  titulo:'Comité APS · Simulador',  sub:'Costos por suerte · Riopaila Agrícola',    doc:'Simulador de costos · Comité APS'},
   estructura: {hash:'#estructura', titulo:'Estructura del área',      sub:'Ingeniería Agrícola · Riopaila Agrícola',  doc:'Estructura del área · Ingeniería Agrícola'},
@@ -38,7 +38,7 @@ function irA(vista, {historial = true} = {}){
   document.body.dataset.vista = vistaActual;
   document.body.classList.toggle('modo-sim', vistaActual === 'simulador');   // estilos del simulador
   document.querySelector('.hdr-title').textContent = V.titulo;
-  document.querySelector('.hdr-sub').textContent = V.sub;
+  document.querySelector('.hdr-sub').textContent = V.sub; if (typeof saludoHdr === 'function') saludoHdr();   // acceso.js carga después
   document.title = V.doc;
   const bs = q('btn-sim');
   bs.textContent = vistaActual === 'simulador' ? '📊 Dashboard' : '💰 Simulador';

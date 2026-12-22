@@ -167,3 +167,4 @@ eddidrica.shp, NOM1_DRENA); rios = reddidrica, canales = «canales de riego y dr
 - Caña ingresada (22 dic 2026): si FECHA TERMINA es anterior a FECHA INICIO aun corrigiendo el año (suertes en estado I), labCanaLeer usa la de inicio (antes quedaba en 2027).
 - Ruta por mes (22 dic 2026): botón data-lab-rm → labRutaMes (modal #lab-rm, estado labE.rm). Suertes en proceso con fertilización pendiente: mes actual = o.dd > LAB_RUTA_DIAS (45), siguiente = 0 a 45 y en cosecha; corte de 2025 (labCorteRef < LAB_PROM_DESDE o dd > 200) en grupo aparte 'x'. Excel y HTML de impresión.
 - Caña ingresada: el Excel trae «Z5» en todas; en labSuertes la zona sale del maestro (suerte o hacienda, 4 primeros dígitos) y 3124/3125/3126 (Bengala) son Zona 1 (22 dic 2026).
+- Encabezado (22 dic 2026): la firma de Luis se quitó de arriba; en su lugar #hdr-saludo → saludoHdr() (acceso.js) saluda según hora y accSesion(); sin sesión y con MODO_EDICION es Luis.

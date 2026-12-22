@@ -1806,3 +1806,4 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 .rm-g span{color:#475569;font-size:12px}
 .lab-cos button.lab-cos-x{border-color:#fca5a5;color:#b91c1c}
 .lab-cos button.lab-cos-x:disabled{border-color:var(--bdr);color:var(--muted);opacity:.6;cursor:default}
+@media(min-width:1200px){.hdr-sub{white-space:nowrap}}

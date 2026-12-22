@@ -316,3 +316,11 @@ q('usuarios').addEventListener('change', e => {
 });
 // El portal se dibujó antes de cargar este archivo: se redibuja para mostrar la tarjeta y la vista de usuarios
 if (['usu', 'portal'].includes(vistaActual)) renderVista();
+
+// Saludo del encabezado según la hora y quién entró. En el PC de Luis (localhost) o con su enlace de editor no hay sesión: es él
+function saludoHdr(){
+  const e = document.getElementById('hdr-saludo'); if (!e) return;
+  const s = accSesion(), h = new Date().getHours(), n = s ? String(s.nombre || s.u).trim().split(/\s+/)[0] : MODO_EDICION ? 'Luis' : '';
+  e.textContent = `👋 ${h >= 5 && h < 12 ? 'Buen día' : h >= 12 && h < 18 ? 'Buenas tardes' : 'Buenas noches'}${n ? ', ' + n : ''}`;
+}
+saludoHdr(); setInterval(saludoHdr, 60000);
