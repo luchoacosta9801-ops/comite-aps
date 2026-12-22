@@ -49,3 +49,14 @@ y publique como siempre. Desde ahí, en otros equipos el botón **📤 Enviar ca
 - Para quitarle el permiso a alguien: cámbiele el perfil o la fecha límite en 🔐 Usuarios y accesos y publique.
 - Para apagar el publicador: borre el Worker o el token en GitHub. La página vuelve a ofrecer «📤 Enviar cambios».
 - Si se agrega un panel nuevo a *Usuarios y accesos*, hay que actualizar la lista `PANELES` del worker y volver a pegarlo.
+
+## Ver y cerrar dispositivos abiertos (una sola vez)
+
+1. Cloudflare → **Storage & Databases** → **KV** → **Create** (o *Create instance*) → nombre `comite-aps-sesiones` → crear.
+2. **Workers & Pages** → `comite-aps-publicador` → **Bindings** (o *Settings → Bindings*) → **Add** → **KV namespace** →
+   *Variable name*: `SESIONES` (así, en mayúsculas) → *KV namespace*: `comite-aps-sesiones` → **Deploy**.
+3. **Edit code** → borre todo, pegue el contenido completo de `publicador/worker.js` → **Deploy**. El secreto `GITHUB_TOKEN` no se toca.
+4. En la página: 🔐 Usuarios y accesos → escriba su contraseña → **👁 Ver dispositivos**.
+
+Opcional: variable `ADMIN` con el usuario que puede ver y cerrar dispositivos (si no está, es el primer editor de la lista).
+No se guarda la IP ni la ubicación: solo tipo de equipo, navegador, cuándo entró y la última vez que se usó.

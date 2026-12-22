@@ -12,6 +12,15 @@
 // POST /publicar  { u, clave, mensaje, sha, modulos:{clave: valor|null} }
 //   sha = el de /datos sobre el que el navegador mezcló sus cambios; si alguien publicó entretanto → 409 y el
 //   navegador vuelve a mezclar y reintenta solo.
+//
+// Dispositivos abiertos (KV enlazado con el nombre SESIONES; sin él estas rutas responden 501 y la página sigue igual):
+// GET  /sesion/estado  → { ok }                      ¿está activado el control de dispositivos?
+// POST /sesion/entrar  { u, clave, antes?, app? }    → { ok, id }  registra este navegador (verifica la contraseña)
+// POST /sesion/latido  { u, id, marca? }             → { ok, cerrada }  marca = anotar «visto ahora»
+// POST /sesion/salir   { u, id }
+// POST /sesion/lista   { u, clave }                  → { ok, sesiones:[{u, id, d, c, v}] }  solo el administrador
+// POST /sesion/cerrar  { u, clave, cerrar:[{u, id}] }  solo el administrador
+// Administrador = variable ADMIN (usuario) o, si no está, el primer editor de la lista. No se guarda IP ni ubicación.
 
 const REPO_DEF = 'luchoacosta9801-ops/comite-aps';
 const ORIGENES_DEF = ['https://luchoacosta9801-ops.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'];
@@ -37,6 +46,11 @@ export default {
         return resp(200, { ok: true, sha: f.commit, contenido: f.texto });
       }
       if (req.method === 'POST' && ruta === '/publicar') return resp(...await publicar(await req.json(), gh));
+      if (ruta.startsWith('/sesion/')) {
+        if (!env.SESIONES) return resp(501, { ok: false, error: 'Falta enlazar el KV SESIONES en el publicador' });
+        if (req.method === 'GET' && ruta === '/sesion/estado') return resp(200, { ok: true });
+        if (req.method === 'POST') return resp(...await sesiones(ruta.slice(8), await req.json(), env, gh, req.headers.get('User-Agent') || ''));
+      }
       return resp(404, { ok: false, error: 'No existe' });
     } catch (e) {
       return resp(502, { ok: false, error: 'Error del publicador: ' + (e && e.message || e) });
@@ -142,4 +156,64 @@ function github(token, repo) {
       return c.sha;
     },
   };
+}
+
+// ── Dispositivos abiertos ──
+// KV: 's:<usuario>:<id>' (metadata {d: equipo, c: entró, v: visto, h: inicio de la huella}) y 'x:<id>' = cerrada por el administrador
+const SES_DIAS = 31 * 86400;
+const idOk = v => typeof v === 'string' && /^[a-f0-9]{32}$/.test(v);
+const uOk = v => typeof v === 'string' && /^[a-z0-9._-]{3,30}$/.test(v);
+function equipo(ua, app) {
+  const so = /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Celular Android' : 'Tableta Android')
+    : /Windows/.test(ua) ? 'PC Windows' : /Macintosh/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'PC Linux' : 'Equipo';
+  const nav = /Edg/.test(ua) ? 'Edge' : /OPR|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox'
+    : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'navegador';
+  return `${so} · ${nav}${app ? ' (app instalada)' : ''}`;
+}
+async function sesiones(que, p, env, gh, ua) {
+  const kv = env.SESIONES, malo = [400, { ok: false, error: 'Solicitud incompleta' }];
+  const u = String(p && p.u || '').trim().toLowerCase();
+  if (!uOk(u)) return malo;
+  const kS = `s:${u}:${p.id}`;
+  if (que === 'latido') {
+    if (!idOk(p.id)) return malo;
+    if (await kv.get(`x:${p.id}`)) return [200, { ok: true, cerrada: true }];
+    if (p.marca) {
+      const { value, metadata: m } = await kv.getWithMetadata(kS);
+      if (value && m) await kv.put(kS, '1', { metadata: { ...m, v: Date.now() }, expirationTtl: SES_DIAS });
+    }
+    return [200, { ok: true, cerrada: false }];
+  }
+  if (que === 'salir') { if (!idOk(p.id)) return malo; await kv.delete(kS); return [200, { ok: true }]; }
+  // Lo demás exige usuario y contraseña
+  if (typeof p.clave !== 'string') return malo;
+  const L = usuarios((await gh.archivo('js/datos.js')).texto), x = L.find(y => y.u === u);
+  if (!x || await sha256(`${x.sal}|${u}|${p.clave}`) !== x.h) return [401, { ok: false, error: 'Usuario o contraseña incorrectos' }];
+  if (que === 'entrar') {
+    if (idOk(p.antes)) await kv.delete(`s:${u}:${p.antes}`);   // el mismo navegador volvió a entrar
+    const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), ya = Date.now();
+    await kv.put(`s:${u}:${id}`, '1', { metadata: { d: equipo(ua, !!p.app), c: ya, v: ya, h: x.h.slice(0, 8) }, expirationTtl: SES_DIAS });
+    return [200, { ok: true, id }];
+  }
+  const admin = env.ADMIN ? env.ADMIN.trim().toLowerCase() : (L.find(y => y.rol === 'editor') || {}).u;
+  if (u !== admin) return [403, { ok: false, error: 'Solo el administrador puede ver y cerrar dispositivos' }];
+  if (que === 'lista') {
+    const sesiones = []; let cursor;
+    do {
+      const r = await kv.list({ prefix: 's:', cursor });
+      for (const k of r.keys) {
+        const [, us, id] = k.name.split(':'), m = k.metadata || {}, y = L.find(z => z.u === us);
+        if (y && y.h.slice(0, 8) === m.h) sesiones.push({ u: us, id, d: m.d, c: m.c, v: m.v });   // con clave cambiada ya no valen
+      }
+      cursor = r.list_complete ? null : r.cursor;
+    } while (cursor);
+    return [200, { ok: true, sesiones }];
+  }
+  if (que === 'cerrar') {
+    const c = (Array.isArray(p.cerrar) ? p.cerrar : []).filter(s => s && uOk(s.u) && idOk(s.id)).slice(0, 20);   // tope de Cloudflare gratis: 50 llamadas por solicitud
+    if (!c.length) return malo;
+    for (const s of c) { await kv.put(`x:${s.id}`, '1', { expirationTtl: SES_DIAS }); await kv.delete(`s:${s.u}:${s.id}`); }
+    return [200, { ok: true, cerradas: c.map(s => s.id) }];
+  }
+  return [404, { ok: false, error: 'No existe' }];
 }

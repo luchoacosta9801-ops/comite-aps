@@ -82,16 +82,30 @@ function buscarMaestro(cod,hac){
 function cargarMaestroArchivo(file,despues){
   return cargarXLSX().then(XLSX=>file.arrayBuffer().then(buf=>{
     const M=leerMaestro(XLSX,buf);guardarMaestroLocal(M,file.name);
-    toast(`✓ Maestro listo: ${M.size} suertes`);syncMaestroLotes();if(despues)despues();
+    toast(`✓ Maestro listo: ${M.size} suertes`);syncMaestroLotes(true);if(despues)despues();
   })).catch(err=>toast('⚠ '+err.message));
 }
 // Copia en DB.maestro (se publica) solo las fechas de corte y siembra de las suertes del comité,
 // para que el dashboard calcule los días de lucro con el maestro. Se rehace sola si cambian.
-function syncMaestroLotes(){
+// Si el maestro de este navegador es más viejo que el publicado no lo devuelve: solo llena las suertes que falten
+// (forzar = se acaba de cargar un archivo a mano: manda ese).
+function maestroDia(nombre,fecha){
+  const m=/(\d{1,2})\s*(?:de\s*|[-\/.]\s*)?([a-záéíóú]+|\d{1,2})\s*(?:de\s*|[-\/.]\s*)?(\d{4})/i.exec(String(nombre||'').replace(/^\D*\d{4}\s+(?=\d)/,''));
+  const mes=m&&(/^\d+$/.test(m[2])?+m[2]:['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'].indexOf(m[2].slice(0,3).toLowerCase())+1);
+  if(m&&mes>=1&&mes<=12)return +m[3]*1e4+mes*100+ +m[1];
+  return /^\d{4}-\d{2}-\d{2}/.test(fecha||'')?+fecha.slice(0,10).replace(/-/g,''):0;
+}
+function syncMaestroLotes(forzar){
   const M=maestroLocal();if(!MODO_EDICION||!M)return false;
   const lotes={};DB.lotes.forEach(l=>{const m=buscarMaestro(l.s,l.h);if(m&&(m.corte||m.siembra))lotes[l.h+'|'+l.s]=[m.corte||'',m.siembra||''];});
   const f=/(\d{1,2})\s*(?:de\s*)?([a-záéíóú]+|\d{1,2})\s*(?:de\s*)?(\d{4})/i.exec(M.nombre||'');
   const nuevo={nombre:M.nombre,fecha:f?`${f[1]} ${f[2]} ${f[3]}`:(M.fecha||'').slice(0,10),lotes};
+  const pub=DB.maestro;
+  if(!forzar&&pub&&maestroDia(M.nombre,M.fecha)<maestroDia(pub.nombre,pub.fecha)){
+    nuevo.nombre=pub.nombre;nuevo.fecha=pub.fecha;Object.keys(lotes).forEach(k=>{if(pub.lotes&&pub.lotes[k])lotes[k]=pub.lotes[k];});
+    DB.lotes.forEach(l=>{const k=l.h+'|'+l.s;if(!lotes[k]&&pub.lotes&&pub.lotes[k])lotes[k]=pub.lotes[k];});
+    const ks=Object.keys(lotes);if(pub.lotes&&ks.length===Object.keys(pub.lotes).length&&ks.every(k=>pub.lotes[k]))return false;
+  }
   if(JSON.stringify(nuevo)===JSON.stringify(DB.maestro||null))return false;
   DB.maestro=nuevo;save();renderAll();return true;
 }

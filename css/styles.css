@@ -1829,3 +1829,13 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 .apf-tile small{font-size:11px;color:#64748b}
 .rp-t td.apf-act{background:#fffbeb}
 .apf-ahora{display:block;margin-top:2px;font-size:10px;font-weight:600;color:#b45309}
+/* Dispositivos abiertos (Usuarios y accesos) */
+.disp-barra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;font-size:12.5px}
+.disp-barra form{display:flex;gap:6px;margin:0}
+.disp-barra input[type=password]{font:inherit;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;min-width:190px}
+.disp-err{flex-basis:100%;color:#b45309;font-weight:600}
+.disp-fila td{background:#f8fafc;padding-top:6px;padding-bottom:8px}
+.disp-i{display:inline-flex;align-items:center;gap:7px;margin:3px 8px 3px 0;padding:4px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;font-size:12px}
+.disp-mio{color:#15803d;font-size:11px}
+button.disp-x{color:#b91c1c}
+.disp-i button.disp-x{border:1px solid #fecaca;background:#fef2f2;border-radius:8px;padding:2px 8px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}

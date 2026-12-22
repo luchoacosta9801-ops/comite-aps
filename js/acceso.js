@@ -32,7 +32,7 @@ function accPantalla(){
     <label>Contraseña<span class="acc-clave"><input id="acc-c" name="password" type="password" autocomplete="current-password" required><button type="button" id="acc-ver" title="Mostrar u ocultar">👁</button></span></label>
     <div class="acc-err" id="acc-err" hidden></div>
     <button type="submit" class="acc-entrar">Entrar</button>
-    <small>¿No tienes usuario? Pídeselo al administrador del área de Ingeniería Agrícola y Operaciones Campo.</small>
+    <small>¿No tienes usuario? Pídeselo al administrador del área de Ingeniería Agrícola y Operaciones Campo.<br>Al entrar se registra el tipo de equipo y la hora, para que el administrador vea los dispositivos abiertos.</small>
   </form>`;
   document.body.appendChild(d);
   document.documentElement.classList.add('acc-bloqueado');
@@ -44,13 +44,34 @@ function accPantalla(){
     const x = accPublicados().find(y => y.u === u);
     if (!x || await accHash(x.sal, u, c) !== x.h) { err.textContent = 'Usuario o contraseña incorrectos'; err.hidden = false; q('acc-c').select(); return; }
     if (!accVigente(x)) { err.textContent = 'Este usuario ya no está habilitado'; err.hidden = false; return; }
-    try { localStorage.setItem(SESION_KEY, JSON.stringify({u, h:x.h, exp:Date.now() + SESION_DIAS * 864e5})); if (x.rol === 'editor') localStorage.setItem(EDITOR_KEY, EDITOR_HASH); } catch (e2) {}
+    const bt = f.querySelector('.acc-entrar'); bt.disabled = true; bt.textContent = 'Entrando…';
+    const reg = await accSesEntrar(u, c);   // anota este dispositivo (si el publicador no responde, entra igual)
+    try { localStorage.setItem(SESION_KEY, JSON.stringify(Object.assign({u, h:x.h, exp:Date.now() + SESION_DIAS * 864e5}, reg ? {id:reg} : {sinReg:Date.now()}))); if (x.rol === 'editor') localStorage.setItem(EDITOR_KEY, EDITOR_HASH); } catch (e2) {}
     if (x.rol === 'editor' || x.rol === 'panel') accClaveRecordar(u, c);
     location.reload();
   };
+  try { const av = sessionStorage.getItem(SES_AVISO); if (av) { err.textContent = av; err.hidden = false; sessionStorage.removeItem(SES_AVISO); } } catch (e) {}
   setTimeout(() => q('acc-u').focus(), 50);
 }
-function accSalir(){ try { localStorage.removeItem(SESION_KEY); localStorage.removeItem(EDITOR_KEY); localStorage.removeItem(PUB_KEY); } catch (e) {} location.reload(); }
+// ── Dispositivos abiertos (publicador/worker.js, rutas /sesion/…): cada navegador que entra recibe un id al azar que se
+// guarda en la sesión; cada minuto pregunta si el administrador lo cerró. Sin publicador o sin KV todo sigue igual.
+const SES_AVISO = 'comite-aps:aviso-sesion', SES_CADA = 60000, SES_MARCA = 10 * 60000;
+const accSesCruda = () => { try { return JSON.parse(localStorage.getItem(SESION_KEY) || 'null'); } catch (e) { return null; } };
+async function accSesPedir(que, cuerpo, ms = 8000){
+  if (!PUBLICADOR_URL) return null;
+  const ab = new AbortController(), t = setTimeout(() => ab.abort(), ms);
+  try { const r = await fetch(`${PUBLICADOR_URL}/sesion/${que}`, Object.assign({cache:'no-store', signal:ab.signal}, cuerpo ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cuerpo), keepalive:true} : {}));
+    return Object.assign({codigo:r.status}, await r.json()); } catch (e) { return null; } finally { clearTimeout(t); }
+}
+async function accSesEntrar(u, clave){
+  const g = accSesCruda(), j = await accSesPedir('entrar', {u, clave, antes:g && g.u === u ? g.id : undefined, app:matchMedia('(display-mode: standalone)').matches});
+  return j && j.ok ? j.id : null;
+}
+function accSalir(aviso){
+  const g = accSesCruda();
+  if (typeof aviso === 'string') { try { sessionStorage.setItem(SES_AVISO, aviso); } catch (e) {} }
+  else if (g && g.id) accSesPedir('salir', {u:g.u, id:g.id});
+  try { localStorage.removeItem(SESION_KEY); localStorage.removeItem(EDITOR_KEY); localStorage.removeItem(PUB_KEY); } catch (e) {} location.reload(); }
 
 
 // Paneles que se pueden dar a un "editor por panel" y los datos (módulos de DB) que toca cada uno
@@ -214,6 +235,33 @@ function confirmarPublicarLinea(){
   }
 })();
 
+// Vigila la sesión de este navegador: la registra si entró antes de que existiera este control y sale si la cerraron
+(function accVigilar(){
+  if (ES_LOCAL || !PUBLICADOR_URL || !accSesion()) return;
+  let marca = 0, ultimo = 0, ocupado = false;
+  const revisar = async () => {
+    const g = accSesCruda(); if (!g) { location.reload(); return; }   // otra pestaña de este navegador cerró la sesión
+    if (document.hidden || ocupado || Date.now() - ultimo < SES_CADA / 2) return;
+    ocupado = true; ultimo = Date.now();
+    try {
+      if (!g.id) {
+        if (g.sinReg && Date.now() - g.sinReg < 864e5) return;   // al entrar no respondió el publicador: no se vuelve a pedir en un día
+        const est = await accSesPedir('estado'); if (!est || !est.ok) return;
+        const c = accClaveGuardada(), id = c ? await accSesEntrar(g.u, c) : null, h = accSesCruda();
+        if (id && h && h.u === g.u) localStorage.setItem(SESION_KEY, JSON.stringify(Object.assign(h, {id})));
+        else if (!c) accSalir('Por seguridad, entra otra vez con tu usuario y contraseña (solo esta vez).');
+        return;
+      }
+      const m = Date.now() - marca > SES_MARCA, j = await accSesPedir('latido', {u:g.u, id:g.id, marca:m});
+      if (!j || !j.ok) return;
+      if (m) marca = Date.now();
+      const h = accSesCruda();
+      if (j.cerrada && h && h.id === g.id) accSalir('El administrador cerró la sesión en este dispositivo. Puedes entrar otra vez con tu usuario y contraseña.');
+    } finally { ocupado = false; }
+  };
+  revisar(); setInterval(revisar, SES_CADA); document.addEventListener('visibilitychange', revisar);
+})();
+
 // Administrador: recibe el archivo de cambios de un usuario y lo aplica (solo en los paneles que tiene)
 async function accRecibir(file){
   let d; try { d = JSON.parse(await file.text()); } catch (e) { toast('⚠ El archivo no se pudo leer'); return; }
@@ -228,6 +276,64 @@ async function accRecibir(file){
   modCambio(() => ks.forEach(k => { if (d.modulos[k] === null) delete DB[k]; else DB[k] = d.modulos[k]; }));
   toast('✓ Cambios aplicados · revisa y dale 🚀 Publicar');
 }
+
+// ── Dispositivos abiertos en 🔐 Usuarios y accesos: bajo cada usuario, dónde tiene abierta la página ──
+// Para verlos hace falta la contraseña del administrador: en línea es la guardada; en localhost se pide y dura hasta cerrar la pestaña
+const DISP_KEY = 'comite-aps:disp', dispE = {L:null, t:0, error:'', cargando:false};
+const dispCred = () => { try { const s = ES_LOCAL ? null : accSesion(); if (s && accClaveMem) return {u:s.u, clave:accClaveMem}; return JSON.parse(sessionStorage.getItem(DISP_KEY) || 'null'); } catch (e) { return null; } };
+const dispMio = () => { const g = ES_LOCAL ? null : accSesCruda(); return g && g.id || ''; };
+const dispAdmin = () => (accPublicados().find(x => x.rol === 'editor') || {}).u || '';
+function dispHace(t){ const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 13 ? '🟢 abierto ahora' : m < 60 ? `visto hace ${m} min` : m < 1440 ? `visto hace ${Math.round(m / 60)} h` : `visto hace ${Math.round(m / 1440)} ${Math.round(m / 1440) === 1 ? 'día' : 'días'}`; }
+async function dispCargar(){
+  const c = dispCred(); if (!c || dispE.cargando) return;
+  dispE.cargando = true; dispPintar();
+  const j = await accSesPedir('lista', c, 15000); dispE.cargando = false; dispE.t = Date.now();
+  if (j && j.ok) { dispE.L = j.sesiones.sort((a, b) => b.v - a.v); dispE.error = ''; }
+  else { dispE.L = null;
+    dispE.error = !j ? 'No pude conectarme al publicador. Revisa el internet y toca 🔄 Actualizar.' : j.codigo === 404 || j.codigo === 501 ? 'Falta activar el control de dispositivos en Cloudflare (se hace una sola vez; pasos en publicador/LEAME.md).' : j.error || 'No se pudo consultar.';
+    if (j && j.codigo === 401) { try { sessionStorage.removeItem(DISP_KEY); } catch (e) {} } }
+  dispPintar();
+}
+const dispDe = u => (dispE.L || []).filter(s => s.u === u);
+function dispBarraHTML(){
+  const otros = (dispE.L || []).filter(s => s.u !== dispAdmin() && s.id !== dispMio());
+  return `<b>📱 Dispositivos abiertos</b> ${dispCred() ? `${dispE.L ? `<span class="meta">${dispE.L.length} en total</span>` : ''}
+      <button type="button" class="plegar-todo" data-disp-act ${dispE.cargando ? 'disabled' : ''}>${dispE.cargando ? 'Consultando…' : '🔄 Actualizar'}</button>
+      ${otros.length ? `<button type="button" class="plegar-todo disp-x" data-disp-todos title="No cierra los tuyos">⏏ Cerrar los de todos los demás (${otros.length})</button>` : ''}`
+    : `<form id="disp-form"><input type="text" name="username" value="${esc(dispAdmin())}" autocomplete="username" hidden><input type="password" id="disp-clave" placeholder="Tu contraseña de la página" autocomplete="current-password" required> <button type="submit" class="plegar-todo">👁 Ver dispositivos</button></form>`}
+    ${dispE.error ? `<div class="disp-err">⚠ ${esc(dispE.error)}</div>` : ''}`;
+}
+function dispFilaHTML(u){
+  if (!dispE.L) return '';
+  const S = dispDe(u), mio = dispMio(), cerr = S.filter(s => s.id !== mio);
+  if (!S.length) return '<span class="meta">📱 Sin dispositivos abiertos</span>';
+  return S.map(s => `<span class="disp-i"><b>${esc(s.d || 'Equipo')}</b> <span class="meta" title="Última vez: ${esc(new Date(s.v).toLocaleString('es-CO'))}">${dispHace(s.v)} · entró ${esc(new Date(s.c).toLocaleDateString('es-CO', {day:'numeric', month:'short'}))}</span>
+      ${s.id === mio ? '<b class="disp-mio">este equipo</b>' : `<button type="button" class="disp-x" data-disp-cerrar="${esc(s.id)}">✕ Cerrar</button>`}</span>`).join('')
+    + (cerr.length > 1 ? `<button type="button" class="plegar-todo disp-x" data-disp-usu="${esc(u)}">⏏ Cerrar ${cerr.length === S.length ? 'todos' : 'los demás'}</button>` : '');
+}
+function dispPintar(){
+  const b = q('disp-barra'); if (!b) return;
+  if (!(b.contains(document.activeElement) && document.activeElement.id === 'disp-clave')) b.innerHTML = dispBarraHTML();
+  document.querySelectorAll('[data-disp-fila]').forEach(td => { td.innerHTML = dispFilaHTML(td.dataset.dispFila); td.parentElement.hidden = !dispE.L; });
+}
+async function dispCerrar(S, texto){
+  const c = dispCred(); S = S.filter(s => s.id !== dispMio()); if (!c || !S.length || !confirm(texto)) return;
+  let n = 0;
+  for (let i = 0; i < S.length; i += 20) { const j = await accSesPedir('cerrar', Object.assign({cerrar:S.slice(i, i + 20).map(s => ({u:s.u, id:s.id}))}, c), 20000);
+    if (!j || !j.ok) { toast(`⚠ ${j && j.error || 'No pude conectarme al publicador'}`); break; }
+    n += j.cerradas.length; dispE.L = (dispE.L || []).filter(s => !j.cerradas.includes(s.id)); }
+  dispPintar(); if (n) toast(`✓ ${n === 1 ? 'Dispositivo cerrado' : n + ' dispositivos cerrados'} · sale en 1 o 2 minutos`);
+}
+q('usuarios').addEventListener('submit', e => { if (e.target.id !== 'disp-form') return; e.preventDefault();
+  const i = q('disp-clave'); try { sessionStorage.setItem(DISP_KEY, JSON.stringify({u:dispAdmin(), clave:i.value})); } catch (e2) {} i.blur(); dispCargar(); });
+q('usuarios').addEventListener('click', e => {
+  if (e.target.closest('[data-disp-act]')) return dispCargar();
+  const nom = u => (accLista().find(x => x.u === u) || {nombre:u}).nombre, fin = '\n\nPodrá volver a entrar con su contraseña. Para que no entre más, cámbiale la clave o quítale el acceso y publica.';
+  const a = e.target.closest('[data-disp-cerrar]'), b = e.target.closest('[data-disp-usu]');
+  if (a) { const s = dispE.L.find(x => x.id === a.dataset.dispCerrar); if (s) dispCerrar([s], `¿Cerrar la página de ${nom(s.u)} en ${s.d}?${fin}`); return; }
+  if (b) { const S = dispDe(b.dataset.dispUsu).filter(s => s.id !== dispMio()); dispCerrar(S, `¿Cerrar ${S.length} dispositivos de ${nom(b.dataset.dispUsu)}?${fin}`); return; }
+  if (e.target.closest('[data-disp-todos]')) { const S = dispE.L.filter(s => s.u !== dispAdmin()); dispCerrar(S, `¿Cerrar ${S.length === 1 ? '1 dispositivo' : S.length + ' dispositivos'} de los demás usuarios? Los tuyos siguen abiertos.\n\nCada persona tendrá que volver a entrar con su contraseña.`); }
+});
 
 // ── Administración de usuarios (solo editor): #usuarios, vista 'usu' ──
 const accE = {nuevo:null};
@@ -266,13 +372,16 @@ function renderUsuarios(){
       </form>
       ${accE.nuevo ? `<div class="acc-creado">✓ Usuario <b>${esc(accE.nuevo.u)}</b> listo. Envíale estos datos (la contraseña no se vuelve a mostrar):<br><code>Página: https://luchoacosta9801-ops.github.io/comite-aps/ · Usuario: ${esc(accE.nuevo.u)} · Contraseña: ${esc(accE.nuevo.c)}</code> <button type="button" class="plegar-todo" data-acc-copiar>📋 Copiar</button></div>` : ''}</div>
     <div class="sim-card abierta"><div class="sim-card-h" style="cursor:default"><b>Usuarios</b> <span class="meta">· ${L.length}</span></div>
+      <div class="disp-barra" id="disp-barra">${dispBarraHTML()}</div>
       <div class="sim-tw"><table class="sim-t"><thead><tr><th>Usuario</th><th>Nombre</th><th>Perfil</th><th>Puede ver</th><th title="El acceso deja de servir a la medianoche de ese día; vacío = no vence">Válido hasta</th><th>Estado</th><th></th></tr></thead>
       <tbody>${L.map(x => `<tr><td class="b" style="font-family:var(--mono)">${esc(x.u)}</td><td>${esc(x.nombre)}</td>
         <td><select data-acc-rol="${esc(x.u)}">${accRolOpts(x.rol)}</select>${x.rol === 'panel' ? accPanelesHTML(x, `data-acc-pan="${esc(x.u)}"`) : ''}</td>
         <td><details class="acc-ver"><summary>${esc(accVerTxt(x))}</summary>${accVerHTML(x, `data-acc-ver="${esc(x.u)}"`)}</details></td>
         <td><input type="date" data-acc-hasta="${esc(x.u)}" value="${esc(x.hasta || '')}">${x.hasta && !accVigente(x) ? '<br><b style="color:#b91c1c">⛔ vencido</b>' : ''}</td>
         <td>${pubK.has(clave(x)) ? '<span class="meta">publicado</span>' : (accLinea() ? '<b style="color:#b45309" title="Los usuarios se publican solo desde el PC del administrador (localhost:8080)">sin publicar · solo desde el PC</b>' : '<b style="color:#b45309">sin publicar</b>')}</td>
-        <td style="white-space:nowrap"><button type="button" class="plegar-todo" data-acc-clave="${esc(x.u)}" title="Poner una contraseña nueva">🔑 Nueva clave</button> <button type="button" class="plegar-todo" data-acc-borrar="${esc(x.u)}" title="Quitar el acceso">🗑</button></td></tr>`).join('') || '<tr><td colspan="7" class="nores">Aún no hay usuarios.</td></tr>'}</tbody></table></div></div>`;
+        <td style="white-space:nowrap"><button type="button" class="plegar-todo" data-acc-clave="${esc(x.u)}" title="Poner una contraseña nueva">🔑 Nueva clave</button> <button type="button" class="plegar-todo" data-acc-borrar="${esc(x.u)}" title="Quitar el acceso">🗑</button></td></tr>
+        <tr class="disp-fila" ${dispE.L ? '' : 'hidden'}><td colspan="7" data-disp-fila="${esc(x.u)}">${dispFilaHTML(x.u)}</td></tr>`).join('') || '<tr><td colspan="7" class="nores">Aún no hay usuarios.</td></tr>'}</tbody></table></div></div>`;
+  if (dispCred() && Date.now() - dispE.t > 60000) dispCargar();
 }
 const accClaveAzar = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(10))].map(b => a[b % a.length]).join(''); };
 function accGuardar(fn){ modCambio(() => { DB.usuarios = DB.usuarios || {lista:[]}; fn(DB.usuarios.lista); if (!DB.usuarios.lista.length) delete DB.usuarios; }); }

@@ -76,7 +76,7 @@ function msAplicar(XLSX, buf, nombre){
   try { guardarMaestroLocal(leerMaestro(XLSX, buf), nombre); } catch (e) { console.warn(e); }
   modCambio(() => { DB.maestroSuertes = M; });
   MSF = null;
-  const cambio = typeof syncMaestroLotes === 'function' && syncMaestroLotes();
+  const cambio = typeof syncMaestroLotes === 'function' && syncMaestroLotes(true);
   toast(`📚 Maestro cargado: ${M.filas.length} suertes${M.fecha ? ` (${M.fecha})` : ''}${cambio ? ' · días de lucro actualizados' : ''} · recuerda 🚀 Publicar`);
 }
 function msCargarArchivo(file){
