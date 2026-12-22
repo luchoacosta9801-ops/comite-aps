@@ -338,7 +338,8 @@ function labRenderTabla(cont){
   const opt = (v, t, s) => `<option value="${esc(v)}" ${s === v ? 'selected' : ''}>${esc(t)}</option>`;
   const nRep = T.filter(o => o.fuente === 'reporte').length, nMs = T.length - nRep;
   // KPI por labor
-  const kpi = LAB_LABORES.map(Lb => { const E = T.map(o => labEstado(o, Lb).e), cuenta = e => T.filter((o, i) => E[i] === e);
+  // «🌱 Listas para fertilizar» solo recorta la fertilización: los recuadros de roturación siguen con todas las suertes
+  const TK = T, kpi = LAB_LABORES.map(Lb => { const T = labE.cos === 'rotok' && Lb.k !== 'fert' ? T0 : TK, E = T.map(o => labEstado(o, Lb).e), cuenta = e => T.filter((o, i) => E[i] === e);
     const urg = T.filter((o, i) => labPorHacer(E[i])), ven = T.filter((o, i) => E[i] === 'vencida' || E[i] === 'atrasada');
     // Recuadro compacto: ha pendientes, barra realizadas / pendientes / sin dato y una línea corta (el detalle va en el globo)
     // Las que no aplican (plantillas que no se roturan, 2da de una roturación única) no cuentan en la barra
@@ -415,7 +416,7 @@ function labRenderTabla(cont){
       ${ord.length ? `<tfoot><tr><td colspan="4">Total · ${ord.length} suertes</td><td class="n b">${msN(ha(ord), 2)}</td><td colspan="${6 + LAB_LABORES.length}"></td></tr></tfoot>` : ''}</table>`;
   // Selector de labor (cuántas suertes pendientes tiene cada una con los demás filtros)
   // Botones: Todas · Roturación (toda junta) · 1ra · 2da · Única · Fertilización
-  const pendDe = v => T.filter(o => !o.cierre && labDespPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && labSelPasa(o, v)
+  const pendDe = v => (labE.cos === 'rotok' && v !== 'fert' ? T0 : T).filter(o => !o.cierre && labDespPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && labSelPasa(o, v)
     && (labSelLb(v) ? labPorHacer(labEstado(o, labSelLb(v)).e) : labSelLabs(v).some(L => labPorHacer(labEstado(o, L).e)))).length;
   const BOT = [['rot', LAB_SEL_EXTRA.rot], ['rotur', null], ['rotur2', null], ['unica', LAB_SEL_EXTRA.unica], ['fert', null]].map(([v, x]) => { const L = x || LAB_LABORES.find(y => y.k === v); return {v, n:L.n, ico:L.ico, col:L.col}; });
   const selector = `<div class="lab-seg"><button type="button" class="${!labE.labor ? 'on' : ''}" data-lab-labor="">Todas</button>${BOT.map(b => `<button type="button" class="${labE.labor === b.v ? 'on' : ''}${b.v === 'rot' ? ' lab-seg-rot' : ''}" style="--c:${b.col}" data-lab-labor="${b.v}" title="${pendDe(b.v)} suertes pendientes${b.v === 'rot' ? ' de alguna roturación (1ra, 2da o única)' : b.v === 'rotur' ? ' (sin las de roturación única)' : ''}">${b.ico} ${b.n}</button>`).join('')}</div>`;
@@ -914,6 +915,8 @@ q('labores').addEventListener('click', e => {
   if (t.closest('[data-lab-quitar]')) { if (confirm('¿Quitar el Excel de labores pendientes? Quedan solo las suertes cosechadas según el maestro (lo anotado en las fichas no se borra).')) modCambio(() => { delete DB.levante; }); return; }
   const lb = t.closest('[data-lab-labor]');
   const es = t.closest('[data-lab-est]'); if (es) { labE.estado = es.dataset.labEst; renderLabores(); return; }
+  // Al pasar a otra labor se sale de «Listas para fertilizar» (ahí la roturación saldría en 0)
+  if (lb && labE.cos === 'rotok' && lb.dataset.labLabor !== 'fert') { labE.cos = ''; if (!lb.dataset.labLabor) labE.estado = ''; }
   if (lb) { labE.labor = lb.dataset.labLabor; if (lb.hasAttribute('data-lab-ir')) labE.estado = ''; renderLabores(); if (lb.hasAttribute('data-lab-ir')) q('lab-tabla').scrollIntoView({block:'start', behavior:'smooth'}); return; }
   const h = t.closest('[data-lab-hoy]'); if (h) { labPoner(h.dataset.labHoy, h.dataset.labk, 'r', labHoy()); return; }
   const b = t.closest('[data-lab-bloque]');
