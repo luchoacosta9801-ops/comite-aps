@@ -1197,14 +1197,19 @@ function labRotInfo(o){
 }
 let labPgRotMapa = null;
 const labPgRot = r => { if (!labPgRotMapa) labPgRotMapa = new Map(labSuertes().map(o => [o.key, o])); return labRotInfo(labPgRotMapa.get(r.key)); };
+// Días después de cosecha (hoy) e implemento de roturación en la programación (con «Fertilización» el implemento no se tiene en cuenta)
+const LAB_PG_EDADES = [['0-30', '0 a 30 días', 0, 30], ['31-45', '31 a 45 días', 31, 45], ['46-60', '46 a 60 días', 46, 60], ['30+', 'Más de 30 días', 31, 1e9], ['45+', 'Más de 45 días', 46, 1e9], ['60+', 'Más de 60 días', 61, 1e9]];
+const labPgEdadOk = r => { const e = LAB_PG_EDADES.find(x => x[0] === labE.pgEdad); if (!e) return true; const o = labPgPorKey().get(r.key); return !!o && o.dd >= e[2] && o.dd <= e[3]; };
+const labPgImplOk = r => !labE.pgImpl || labE.pgSec === 'fert' || (r.lab !== 'fert' && (r.impl || 'sin') === labE.pgImpl);
 const labPgFiltrar = (F, sinSec) => { const t = norm(labE.pgTxt || '');
   return F.filter(r => { const hz = labPgHacZona(r);
     return (sinSec || !labE.pgSec || LAB_PG_SEC.find(S => S.k === labE.pgSec).labs.includes(r.lab)) && (!labE.pgContr || (r.contr || 'Sin asignar') === labE.pgContr)
       && (!labE.pgHac || hz.hac === labE.pgHac) && (!labE.pgZona || String(hz.z) === labE.pgZona)
       && (!labE.pgDia || (labE.pgDia === 'sin' ? !r.dia : r.dia === labE.pgDia)) && (!labE.pgOk || (labE.pgOk === 'ok' ? !!r.ok : !r.ok))
       && (!labE.pgRot || (() => { const ri = labPgRot(r); return ri && (labE.pgRot === 'si' ? ri.comp : !ri.comp); })())
+      && labPgEdadOk(r) && labPgImplOk(r)
       && (!t || norm(`${r.s} ${hz.hac} ${r.contr || ''} ${r.impl || ''} ${r.prod || ''} ${r.obs || ''}`).includes(t)); }); };
-const labPgHayFiltro = () => !!(labE.pgContr || labE.pgHac || labE.pgZona || labE.pgDia || labE.pgOk || labE.pgRot || labE.pgTxt);
+const labPgHayFiltro = () => !!(labE.pgContr || labE.pgHac || labE.pgZona || labE.pgDia || labE.pgOk || labE.pgRot || (labE.pgImpl && labE.pgSec !== 'fert') || labE.pgEdad || labE.pgTxt);
 // Grupos: sección (roturación / fertilización) → contratista (lista fija primero, otros, «Sin asignar» al final) → filas por día
 function labPgGrupos(F){
   return LAB_PG_SEC.map(S => { const R = F.filter(r => S.labs.includes(r.lab)), m = {};
@@ -1258,12 +1263,18 @@ function labProgramacion(){
   const Fs = labPgFiltrar(F, true), cuentaSec = k => Fs.filter(r => !k || LAB_PG_SEC.find(S => S.k === k).labs.includes(r.lab)).length;
   const hacsSemana = [...new Set(F.map(r => labPgHacZona(r).hac).filter(Boolean))].sort();
   const zonasSemana = [...new Set(F.map(r => labPgHacZona(r).z).filter(z => z != null).map(String))].sort();
+  // Cuántas quedarían con cada opción, según los demás filtros
+  const cuantas = (campo, v) => { const g = labE[campo]; labE[campo] = v; const k = labPgFiltrar(F).length; labE[campo] = g; return k; };
+  const implsSemana = [...LAB_IMPL, ...new Set(F.filter(r => r.lab !== 'fert' && r.impl && !LAB_IMPL.includes(r.impl)).map(r => r.impl))];
+  if (labE.pgImpl && labE.pgImpl !== 'sin' && !implsSemana.includes(labE.pgImpl)) implsSemana.push(labE.pgImpl);
   const filtros = F.length ? `<div class="pg-filtros"><span class="lab-pills">${[['', 'Todo'], ...LAB_PG_SEC.map(S => [S.k, `${S.ico} ${S.n}`])].map(([v, t]) => `<button type="button" class="${(labE.pgSec || '') === v ? 'on' : ''}" data-pg-sec="${v}">${t} <b>${cuentaSec(v)}</b></button>`).join('')}</span>
       <select data-pg-f="pgContr" title="Contratista">${opt('', 'Todos los contratistas', labE.pgContr || '')}${contrsSemana.map(c => opt(c, c, labE.pgContr || '')).join('')}</select>
       <select data-pg-f="pgHac" title="Hacienda">${opt('', 'Todas las haciendas', labE.pgHac || '')}${hacsSemana.map(h => opt(h, msHacN(h), labE.pgHac || '')).join('')}</select>
       <select data-pg-f="pgZona" title="Zona">${opt('', 'Todas las zonas', labE.pgZona || '')}${zonasSemana.map(z => opt(z, 'Zona ' + z, labE.pgZona || '')).join('')}</select>
       <select data-pg-f="pgDia" title="Día">${opt('', 'Todos los días', labE.pgDia || '')}${DIAS.map((d, j) => { const f = labMas(w, j); return opt(f, `${d} ${+f.slice(8)}`, labE.pgDia || ''); }).join('')}${opt('sin', 'Sin día', labE.pgDia || '')}</select>
       <select data-pg-f="pgOk" title="Estado">${opt('', 'Pendientes y realizadas', labE.pgOk || '')}${opt('pend', 'Solo pendientes', labE.pgOk || '')}${opt('ok', 'Solo realizadas', labE.pgOk || '')}</select>
+      ${labE.pgSec !== 'fert' ? `<select data-pg-f="pgImpl" title="Implemento de la roturación" class="${labE.pgImpl ? 'on' : ''}">${opt('', 'Todos los implementos', labE.pgImpl || '')}${implsSemana.map(x => opt(x, `${x} (${cuantas('pgImpl', x)})`, labE.pgImpl || '')).join('')}${opt('sin', `Sin implemento (${cuantas('pgImpl', 'sin')})`, labE.pgImpl || '')}</select>` : ''}
+      <select data-pg-f="pgEdad" title="Días después de cosecha, a hoy" class="${labE.pgEdad ? 'on' : ''}">${opt('', 'Días después de cosecha', labE.pgEdad || '')}${LAB_PG_EDADES.map(([v, t]) => opt(v, `${t} (${cuantas('pgEdad', v)})`, labE.pgEdad || '')).join('')}</select>
       ${Fs.some(r => r.lab === 'fert') ? `<select data-pg-f="pgRot" title="Roturación de la suerte (1ra y 2da)" class="${labE.pgRot ? 'on' : ''}">${opt('', 'Roturación: todas', labE.pgRot || '')}${opt('si', `🚜 Roturación completa (${Fs.filter(r => r.lab === 'fert' && (labPgRot(r) || {}).comp).length})`, labE.pgRot || '')}${opt('no', `Falta roturación (${Fs.filter(r => r.lab === 'fert' && labPgRot(r) && !labPgRot(r).comp).length})`, labE.pgRot || '')}</select>` : ''}
       <input type="search" id="pg-txt" class="pg-buscar" placeholder="Buscar suerte, hacienda, contratista…" value="${esc(labE.pgTxt || '')}">
       ${labPgHayFiltro() ? '<button type="button" class="plegar-todo" data-pg-limpiar>✕ Quitar filtros</button>' : ''}
@@ -1316,7 +1327,7 @@ function labPgEventos(e){
     if (t.matches('[data-pg-cerrar]') || t.closest('.ms-x')) { labPgCerrar(); return; }
     const s = t.closest('[data-pg-sem]'); if (s) { const v = s.dataset.pgSem; labE.sem = v === 'hoy' ? labLunes(labHoy()) : labMas(labPgSemana(), +v); labE.pgOtro = {}; labE.pgDia = ''; labE.sucio = true; labProgramacion(); return; }
     const sc = t.closest('[data-pg-sec]'); if (sc) { labE.pgSec = sc.dataset.pgSec; labProgramacion(); return; }
-    if (t.closest('[data-pg-limpiar]')) { ['pgContr', 'pgHac', 'pgZona', 'pgDia', 'pgOk', 'pgRot', 'pgTxt'].forEach(k => { labE[k] = ''; }); labProgramacion(); return; }
+    if (t.closest('[data-pg-limpiar]')) { ['pgContr', 'pgHac', 'pgZona', 'pgDia', 'pgOk', 'pgRot', 'pgImpl', 'pgEdad', 'pgTxt'].forEach(k => { labE[k] = ''; }); labProgramacion(); return; }
     if (t.closest('[data-pg-xl]')) { labPgExcel(); return; }
     if (t.closest('[data-pg-imp]')) { labPgImprimir(); return; }
     if (!MODO_EDICION) return;
@@ -1359,7 +1370,9 @@ function labPgFilas(){
   return labPgGrupos(labPgFiltrar(labProg()[w] || [])).map(g => ({S:g.S, R:g.R, contrs:g.contrs.map(c => ({c:c.c, filas:c.filas.map(info)}))}));
 }
 const labPgFiltroTxt = () => [labE.pgSec ? LAB_PG_SEC.find(S => S.k === labE.pgSec).n : '', labE.pgContr || '', labE.pgHac ? msHacN(labE.pgHac) : '', labE.pgZona ? 'Zona ' + labE.pgZona : '',
-  labE.pgDia ? (labE.pgDia === 'sin' ? 'Sin día' : labF(labE.pgDia)) : '', labE.pgOk ? (labE.pgOk === 'ok' ? 'Realizadas' : 'Pendientes') : '', labE.pgTxt ? `«${labE.pgTxt}»` : ''].filter(Boolean).join(' · ');
+  labE.pgDia ? (labE.pgDia === 'sin' ? 'Sin día' : labF(labE.pgDia)) : '', labE.pgOk ? (labE.pgOk === 'ok' ? 'Realizadas' : 'Pendientes') : '',
+  labE.pgImpl && labE.pgSec !== 'fert' ? (labE.pgImpl === 'sin' ? 'Sin implemento' : labE.pgImpl) : '', labE.pgEdad ? (LAB_PG_EDADES.find(x => x[0] === labE.pgEdad) || [])[1] + ' después de cosecha' : '',
+  labE.pgRot ? (labE.pgRot === 'si' ? 'Roturación completa' : 'Falta roturación') : '', labE.pgTxt ? `«${labE.pgTxt}»` : ''].filter(Boolean).join(' · ');
 function labPgExcel(){
   cargarXLSX().then(XLSX => { const w = labPgSemana(), G = labPgFilas(), ha = R => +sum(R, x => +(x.r || x).ha || 0).toFixed(2);
     const filas = [['Programación semanal · Control labores campo'], [`Semana del ${labF(w)} al ${labF(labMas(w, 6))}${labPgFiltroTxt() ? ' · ' + labPgFiltroTxt() : ''}`], []];

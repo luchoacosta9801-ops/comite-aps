@@ -1839,3 +1839,4 @@ button.lab-desp:hover{border-color:#d97706;color:#92400e}
 .disp-mio{color:#15803d;font-size:11px}
 button.disp-x{color:#b91c1c}
 .disp-i button.disp-x{border:1px solid #fecaca;background:#fef2f2;border-radius:8px;padding:2px 8px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+#lab-pg .pg-filtros select.on{border-color:#2563eb;background:#eff6ff;font-weight:700}
