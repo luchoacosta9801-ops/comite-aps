@@ -59,6 +59,33 @@ let DB;
 
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 
+// Mezcla de 3 vías (base = de donde partió este navegador, mio = como lo dejó, srv = lo publicado): en objetos, clave por
+// clave; en listas de registros con id (o suerte|fecha), registro por registro; si no, gana lo que cambió este navegador
+function accMezclar(base, mio, srv){
+  const J = v => JSON.stringify(v === undefined ? null : v);
+  if (J(mio) === J(base)) return srv;
+  if (J(srv) === J(base) || J(srv) === J(mio)) return mio;
+  const porClave = L => { if (!Array.isArray(L)) return null; const o = {};
+    for (const x of L) { const k = x && typeof x === 'object' && !Array.isArray(x) ? (x.id ? 'i' + x.id : x.s && x.f ? `s${x.s}|${x.f}` : '') : ''; if (!k || o[k]) return null; o[k] = x; } return o; };
+  const lb = porClave(base), lm = porClave(mio), ls = porClave(srv);
+  if (lb && lm && ls) { const r = []; new Set([...Object.keys(ls), ...Object.keys(lm)]).forEach(k => { const v = accMezclar(lb[k], lm[k], ls[k]); if (v !== undefined) r.push(v); }); return r; }
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (!obj(base) || !obj(mio) || !obj(srv)) return mio;
+  const r = {};
+  new Set([...Object.keys(srv), ...Object.keys(mio)]).forEach(k => { const v = accMezclar(base[k], mio[k], srv[k]); if (v !== undefined) r[k] = v; });
+  return r;
+}
+// Copia vieja de Control de labores que quedó en algunos navegadores (22-23 dic 2026) y pisaba lo publicado: se reconoce por
+// labores que allá siguen sin hacer. Se toma lo publicado y solo se rescatan las labores marcadas hechas que falten.
+function labCopiaVieja(L){ const R = L && L.reg, no = (k, l) => !R[k] || !R[k][l] || R[k][l].tiene !== 'si';
+  return !!R && no('3105-450|2025-11-13', 'rotur') && no('3121-150|2026-10-28', 'rotur') && no('3104-370|2025-11-28', 'rotur') && no('3111-433|2026-10-06', 'fert') && no('3121-210|2026-10-23', 'fert'); }
+function labRescatar(mio, pub){
+  const r = clone(pub), hechas = new Set();
+  Object.entries(r.reg).forEach(([k, x]) => ['rotur', 'rotur2', 'fert'].forEach(l => { if (x[l] && x[l].tiene === 'si') hechas.add(k.split('|')[0] + l); }));
+  Object.entries(mio.reg).forEach(([k, x]) => ['rotur', 'rotur2', 'fert'].forEach(l => { if (x[l] && x[l].tiene === 'si' && !hechas.has(k.split('|')[0] + l)) (r.reg[k] = r.reg[k] || {})[l] = x[l]; }));
+  return r;
+}
+
 function loadDB(){
   if (!GUARDA_LOCAL) { DB = clone(SEED); return; }
   try {
@@ -83,10 +110,13 @@ function loadDB(){
         DB = clone(SEED);
         let base = {}; try { base = JSON.parse(localStorage.getItem(BASE_KEY) || '{}'); } catch (e) {}
         const conservados = MODULOS_LOCALES.filter(k => d[k] !== undefined && base[k] !== undefined && JSON.stringify(d[k]) !== base[k] && JSON.stringify(d[k]) !== JSON.stringify(SEED[k]));
-        conservados.forEach(k => { DB[k] = d[k]; });
+        // Se mezclan solo los cambios hechos aquí con lo nuevo publicado (antes se conservaba el módulo entero y tapaba lo de otros)
+        conservados.forEach(k => { let v; try { v = k === 'labores' && SEED.labores && labCopiaVieja(d[k]) && !labCopiaVieja(SEED.labores) ? labRescatar(d[k], SEED.labores) : accMezclar(JSON.parse(base[k]), d[k], SEED[k]); } catch (e) { v = d[k]; }
+          if (v === undefined || v === null) delete DB[k]; else DB[k] = clone(v); });
         try { localStorage.setItem(STORE_KEY + ':descartado', raw); } catch (e) {}   // copia de seguridad de lo anterior
         guardarBase(SEED);
-        if (conservados.length) setTimeout(() => toast(`⚠ Se conservaron tus cambios sin publicar en: ${conservados.join(', ')} · recuerda 🚀 Publicar`), 1500);
+        const quedan = conservados.filter(k => JSON.stringify(DB[k]) !== JSON.stringify(SEED[k]));
+        if (quedan.length) setTimeout(() => toast(`⚠ Se conservaron tus cambios sin publicar en: ${quedan.join(', ')} · recuerda 🚀 Publicar`), 1500);
         return;
       }
     }

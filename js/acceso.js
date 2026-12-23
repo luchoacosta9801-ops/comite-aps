@@ -131,16 +131,7 @@ function accClaveCambiar(){ const f = q('pub-clave-fila'), c = q('pub-clave'); i
 // Mezcla de 3 vías: base = como estaba al cargar la página, mio = como lo dejó este usuario, srv = lo publicado ahora
 // (puede traer cambios de otro usuario). En objetos se mezcla clave por clave: gana lo que cambió este usuario y se
 // conserva lo que cambiaron otros (p. ej. labores de suertes distintas). En listas, si las cambió este usuario, gana la suya.
-function accMezclar(base, mio, srv){
-  const J = v => JSON.stringify(v === undefined ? null : v);
-  if (J(mio) === J(base)) return srv;
-  if (J(srv) === J(base) || J(srv) === J(mio)) return mio;
-  const obj = v => v && typeof v === 'object' && !Array.isArray(v);
-  if (!obj(base) || !obj(mio) || !obj(srv)) return mio;
-  const r = {};
-  new Set([...Object.keys(srv), ...Object.keys(mio)]).forEach(k => { const v = accMezclar(base[k], mio[k], srv[k]); if (v !== undefined) r[k] = v; });
-  return r;
-}
+// accMezclar está en store.js (también se usa al cargar)
 async function accPublicarLinea(s, clave, mensaje, intento = 0){
   const ks = accPendientes(s); if (!ks.length) throw new Error('No tienes cambios por publicar');
   const jr = r => r.json().catch(() => ({ ok:false, error:'Respuesta no válida del publicador' }));
@@ -154,7 +145,7 @@ async function accPublicarLinea(s, clave, mensaje, intento = 0){
   if (r.status === 409 && j.conflicto && intento < 3) return accPublicarLinea(s, clave, mensaje, intento + 1);
   if (!j.ok) { const e = new Error(j.error || 'No se pudo publicar'); e.codigo = r.status; throw e; }
   ks.forEach(k => { if (modulos[k] === null) { delete DB[k]; delete SEED[k]; } else { DB[k] = modulos[k]; SEED[k] = clone(modulos[k]); } });   // queda igual a lo publicado (sin «●» mientras Pages se actualiza)
-  save();
+  save(); guardarBase(DB);   // ya está publicado: si no se anota, en la siguiente versión lo creería pendiente y pisaría lo de otros
   return j;
 }
 const accNomModulo = k => (ACC_PANELES.find(p => p.m.includes(k)) || { t:k }).t;
