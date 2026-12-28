@@ -1046,7 +1046,7 @@ function labExcel(){
     const porKey = new Map(T.map(o => [o.key, o])), PG = labProg();
     const fp = [['Semana (lunes)', 'Suerte', 'Hacienda', 'Zona', 'Labor', 'Día', 'Contratista', 'Implemento', 'Producto o mezcla', 'Total / parcial', 'Área (ha)', 'Estado', 'Observación']];
     Object.keys(PG).sort().forEach(w => (PG[w] || []).forEach(r => { const o = porKey.get(r.key), Lb = LAB_LABORES.find(L => L.k === r.lab) || {n:r.lab || ''};
-      fp.push([w, r.s || (o && o.x.s) || '', msHacN(o ? o.x.hac : r.hac) || '', (o ? o.x.zona : r.z) ?? '', Lb.n, r.dia || '', r.contr || '', r.impl || '', r.prod || '',
+      fp.push([w, r.s || (o && o.x.s) || '', msHacN(o ? o.x.hac : r.hac) || '', (o ? o.x.zona : r.z) ?? '', Lb.n, r.dia || '', r.contr || '', labPgImpl(r, o), r.prod || '',
         r.pa ? 'Parcial' : 'Total', n2(+r.ha || (o ? o.x.area : '')), r.ok ? 'Realizada' : 'Pendiente', r.obs || '']); }));
     XLSX.utils.book_append_sheet(wb, hojaX(fp, [12, 10, 14, 6, 16, 11, 22, 14, 18, 12, 9, 11, 30]), 'Programación semanal');
     // ── Tabla filtrada (solo si hay filtros activos) ──
@@ -1234,7 +1234,9 @@ const labPgRot = r => { if (!labPgRotMapa) labPgRotMapa = new Map(labSuertes().m
 // Días después de cosecha (hoy) e implemento de roturación en la programación (con «Fertilización» el implemento no se tiene en cuenta)
 const LAB_PG_EDADES = [['0-30', '0 a 30 días', 0, 30], ['31-45', '31 a 45 días', 31, 45], ['46-60', '46 a 60 días', 46, 60], ['30+', 'Más de 30 días', 31, 1e9], ['45+', 'Más de 45 días', 46, 1e9], ['60+', 'Más de 60 días', 61, 1e9]];
 const labPgEdadOk = r => { const e = LAB_PG_EDADES.find(x => x[0] === labE.pgEdad); if (!e) return true; const o = labPgPorKey().get(r.key); return !!o && o.dd >= e[2] && o.dd <= e[3]; };
-const labPgImplOk = r => !labE.pgImpl || labE.pgSec === 'fert' || (r.lab !== 'fert' && (r.impl || 'sin') === labE.pgImpl);
+// Implemento de una fila: el elegido o, si se olvidó ponerlo, el estándar de la labor (1ra Convencional, 2da Triple, única Subesca)
+const labPgImpl = (r, o) => r.lab === 'fert' ? '' : r.impl || labImplDef(o || labPgPorKey().get(r.key) || {reg:{}}, {k:r.lab});
+const labPgImplOk = r => !labE.pgImpl || labE.pgSec === 'fert' || (r.lab !== 'fert' && labPgImpl(r) === labE.pgImpl);
 const labPgFiltrar = (F, sinSec) => { const t = norm(labE.pgTxt || '');
   return F.filter(r => { const hz = labPgHacZona(r);
     return (sinSec || !labE.pgSec || labPgSecDe(labE.pgSec).labs.includes(r.lab)) && (!labE.pgContr || (r.contr || 'Sin asignar') === labE.pgContr)
@@ -1242,7 +1244,7 @@ const labPgFiltrar = (F, sinSec) => { const t = norm(labE.pgTxt || '');
       && (!labE.pgDia || (labE.pgDia === 'sin' ? !r.dia : r.dia === labE.pgDia)) && (!labE.pgOk || (labE.pgOk === 'ok' ? !!r.ok : !r.ok))
       && (!labE.pgRot || (() => { const ri = labPgRot(r); return ri && (labE.pgRot === 'si' ? ri.comp : !ri.comp); })())
       && labPgEdadOk(r) && labPgImplOk(r)
-      && (!t || norm(`${r.s} ${hz.hac} ${r.contr || ''} ${r.impl || ''} ${r.prod || ''} ${r.obs || ''}`).includes(t)); }); };
+      && (!t || norm(`${r.s} ${hz.hac} ${r.contr || ''} ${labPgImpl(r)} ${r.prod || ''} ${r.obs || ''}`).includes(t)); }); };
 const labPgHayFiltro = () => !!(labE.pgContr || labE.pgHac || labE.pgZona || labE.pgDia || labE.pgOk || labE.pgRot || (labE.pgImpl && labE.pgSec !== 'fert') || labE.pgEdad || labE.pgTxt);
 // Grupos: sección (roturación / fertilización) → contratista (lista fija primero, otros, «Sin asignar» al final) → filas por
 // día, o en el orden de ruta puesto a mano (r.ord, 1..n dentro de sección + contratista; las que llegan después van al final)
@@ -1288,7 +1290,7 @@ function labProgramacion(){
     return `<span class="pg-rot ${ri.comp ? 'si' : 'no'}" title="${esc(tit)}">🚜 ${ri.comp ? 'Roturación completa' : 'Falta roturación'}<em>${esc(det)}</em></span>`; };
   const fila = (r, i) => { const o = porKey.get(r.key), Lb = LAB_LABORES.find(L => L.k === r.lab) || LAB_LABORES[0], area = o ? o.x.area : null;
     const queCampo = r.lab === 'fert' ? `<input type="text" ${dis} data-pg="${r.id}|prod" value="${esc(r.prod || '')}" placeholder="Producto o mezcla" list="lf-dl-prod">`
-      : `<select ${dis} data-pg="${r.id}|impl">${opt('', '— Implemento —', r.impl || '')}${LAB_IMPL.map(x => opt(x, x, r.impl)).join('')}${r.impl && !LAB_IMPL.includes(r.impl) ? opt(r.impl, r.impl, r.impl) : ''}</select>`;
+      : `<select ${dis} data-pg="${r.id}|impl"${r.impl ? '' : ' title="Implemento estándar de la labor · puedes cambiarlo"'}>${LAB_IMPL.map(x => opt(x, x, labPgImpl(r, o))).join('')}${r.impl && !LAB_IMPL.includes(r.impl) ? opt(r.impl, r.impl, r.impl) : ''}</select>`;
     return `<tr class="${r.ok ? 'pg-ok' : ''}" style="--c:${Lb.col}" data-pg-fila="${r.id}">
       <td class="pg-n">${ed ? `<button type="button" class="pg-mv" data-pg-mv="${r.id}" title="Arrástrala hacia arriba o hacia abajo para ordenar la ruta (o usa las flechas ↑ ↓ del teclado)" aria-label="Mover ${esc(r.s)} en la ruta">⠿</button>` : ''}<span>${i + 1}</span></td>
       <td class="pg-s"><b>${esc(r.s)}</b><small>${esc(msHacN(o ? o.x.hac : r.hac) || '')}${(o ? o.x.zona : r.z) != null ? ` · Z${esc(o ? o.x.zona : r.z)}` : ''}${area ? ` · ${msN(area, 2)} ha` : ''}${o ? ` · ${o.dd} d` : ''}</small>${r.lab === 'fert' ? rotBadge(o) : ''}</td>
@@ -1313,14 +1315,14 @@ function labProgramacion(){
   // Cuántas quedarían con cada opción, según los demás filtros
   const cuantas = (campo, v) => { const g = labE[campo]; labE[campo] = v; const k = labPgFiltrar(F).length; labE[campo] = g; return k; };
   const implsSemana = [...LAB_IMPL, ...new Set(F.filter(r => r.lab !== 'fert' && r.impl && !LAB_IMPL.includes(r.impl)).map(r => r.impl))];
-  if (labE.pgImpl && labE.pgImpl !== 'sin' && !implsSemana.includes(labE.pgImpl)) implsSemana.push(labE.pgImpl);
+  if (labE.pgImpl && !implsSemana.includes(labE.pgImpl)) implsSemana.push(labE.pgImpl);
   const filtros = F.length ? `<div class="pg-filtros"><span class="lab-pills">${[['', 'Todo'], ...LAB_PG_FIL.map(S => [S.k, `${S.ico} ${S.n}`])].map(([v, t]) => `<button type="button" class="${(labE.pgSec || '') === v ? 'on' : ''}" data-pg-sec="${v}">${t} <b>${cuentaSec(v)}</b></button>`).join('')}</span>
       <select data-pg-f="pgContr" title="Contratista">${opt('', 'Todos los contratistas', labE.pgContr || '')}${contrsSemana.map(c => opt(c, c, labE.pgContr || '')).join('')}</select>
       <select data-pg-f="pgHac" title="Hacienda">${opt('', 'Todas las haciendas', labE.pgHac || '')}${hacsSemana.map(h => opt(h, msHacN(h), labE.pgHac || '')).join('')}</select>
       <select data-pg-f="pgZona" title="Zona">${opt('', 'Todas las zonas', labE.pgZona || '')}${zonasSemana.map(z => opt(z, 'Zona ' + z, labE.pgZona || '')).join('')}</select>
       <select data-pg-f="pgDia" title="Día">${opt('', 'Todos los días', labE.pgDia || '')}${DIAS.map((d, j) => { const f = labMas(w, j); return opt(f, `${d} ${+f.slice(8)}`, labE.pgDia || ''); }).join('')}${opt('sin', 'Sin día', labE.pgDia || '')}</select>
       <select data-pg-f="pgOk" title="Estado">${opt('', 'Pendientes y realizadas', labE.pgOk || '')}${opt('pend', 'Solo pendientes', labE.pgOk || '')}${opt('ok', 'Solo realizadas', labE.pgOk || '')}</select>
-      ${labE.pgSec !== 'fert' ? `<select data-pg-f="pgImpl" title="Implemento de la roturación" class="${labE.pgImpl ? 'on' : ''}">${opt('', 'Todos los implementos', labE.pgImpl || '')}${implsSemana.map(x => opt(x, `${x} (${cuantas('pgImpl', x)})`, labE.pgImpl || '')).join('')}${opt('sin', `Sin implemento (${cuantas('pgImpl', 'sin')})`, labE.pgImpl || '')}</select>` : ''}
+      ${labE.pgSec !== 'fert' ? `<select data-pg-f="pgImpl" title="Implemento de la roturación" class="${labE.pgImpl ? 'on' : ''}">${opt('', 'Todos los implementos', labE.pgImpl || '')}${implsSemana.map(x => opt(x, `${x} (${cuantas('pgImpl', x)})`, labE.pgImpl || '')).join('')}</select>` : ''}
       <select data-pg-f="pgEdad" title="Días después de cosecha, a hoy" class="${labE.pgEdad ? 'on' : ''}">${opt('', 'Días después de cosecha', labE.pgEdad || '')}${LAB_PG_EDADES.map(([v, t]) => opt(v, `${t} (${cuantas('pgEdad', v)})`, labE.pgEdad || '')).join('')}</select>
       ${Fs.some(r => r.lab === 'fert') ? `<select data-pg-f="pgRot" title="Roturación de la suerte (1ra y 2da)" class="${labE.pgRot ? 'on' : ''}">${opt('', 'Roturación: todas', labE.pgRot || '')}${opt('si', `🚜 Roturación completa (${Fs.filter(r => r.lab === 'fert' && (labPgRot(r) || {}).comp).length})`, labE.pgRot || '')}${opt('no', `Falta roturación (${Fs.filter(r => r.lab === 'fert' && labPgRot(r) && !labPgRot(r).comp).length})`, labE.pgRot || '')}</select>` : ''}
       <input type="search" id="pg-txt" class="pg-buscar" placeholder="Buscar suerte, hacienda, contratista…" value="${esc(labE.pgTxt || '')}">
@@ -1368,7 +1370,8 @@ function labPgEjecutar(r, si){
     if (labRep(((DB.labores.reg || {})[key] || {})[k]).length) return;   // ya repartida entre contratistas en la ficha: no se pisa
     const area = o ? +o.x.area || 0 : 0;
     if (+r.ha > 0 && area && +r.ha < area - 0.005) { labSet(key, k, 'at', 'parcial'); labSet(key, k, 'ha', String(r.ha)); } else { labSet(key, k, 'at', ''); labSet(key, k, 'ha', ''); }
-    if (r.contr) labSet(key, k, 'contr', r.contr); }
+    if (r.contr) labSet(key, k, 'contr', r.contr);
+    if (k !== 'fert' && !(((DB.labores.reg || {})[key] || {})[k] || {}).impl) labSet(key, k, 'impl', labPgImpl(r, o)); }   // se olvidó el implemento: queda el estándar
   else { labSet(key, k, 'tiene', ''); labSet(key, k, 'r', ''); labSet(key, k, 'at', ''); labSet(key, k, 'ha', ''); if (r.dia) labSet(key, k, 'p', r.dia); }
 }
 function labPgEventos(e){
@@ -1449,7 +1452,7 @@ function labPgFilas(){
 }
 const labPgFiltroTxt = () => [labE.pgSec ? labPgSecDe(labE.pgSec).n : '', labE.pgContr || '', labE.pgHac ? msHacN(labE.pgHac) : '', labE.pgZona ? 'Zona ' + labE.pgZona : '',
   labE.pgDia ? (labE.pgDia === 'sin' ? 'Sin día' : labF(labE.pgDia)) : '', labE.pgOk ? (labE.pgOk === 'ok' ? 'Realizadas' : 'Pendientes') : '',
-  labE.pgImpl && labE.pgSec !== 'fert' ? (labE.pgImpl === 'sin' ? 'Sin implemento' : labE.pgImpl) : '', labE.pgEdad ? (LAB_PG_EDADES.find(x => x[0] === labE.pgEdad) || [])[1] + ' después de cosecha' : '',
+  labE.pgImpl && labE.pgSec !== 'fert' ? labE.pgImpl : '', labE.pgEdad ? (LAB_PG_EDADES.find(x => x[0] === labE.pgEdad) || [])[1] + ' después de cosecha' : '',
   labE.pgRot ? (labE.pgRot === 'si' ? 'Roturación completa' : 'Falta roturación') : '', labE.pgTxt ? `«${labE.pgTxt}»` : ''].filter(Boolean).join(' · ');
 function labPgExcel(){
   cargarXLSX().then(XLSX => { const w = labPgSemana(), G = labPgFilas(), ha = R => +sum(R, x => +(x.r || x).ha || 0).toFixed(2);
@@ -1457,7 +1460,7 @@ function labPgExcel(){
     const cab = ['Día', 'Suerte', 'Hacienda', 'Zona', 'Labor', 'Contratista', 'Implemento / producto', 'Área (ha)', 'Total / parcial', 'Estado', 'Observación', 'Orden'];
     G.forEach(g => { filas.push([`${g.S.n.toUpperCase()} · ${g.R.length} suertes · ${ha(g.R)} ha`], cab);
       g.contrs.forEach(c => { filas.push([`Contratista: ${c.c}`]);
-        c.filas.forEach((f, i) => filas.push([f.dia, f.r.s, f.hac, f.zona ?? '', f.Lb.n || f.r.lab, f.r.contr || '', f.r.lab === 'fert' ? (f.r.prod || '') : (f.r.impl || ''), +(+f.r.ha || 0).toFixed(2), f.r.pa ? 'Parcial' : 'Total', f.r.ok ? 'Realizada' : 'Pendiente', f.r.obs || '', i + 1]));
+        c.filas.forEach((f, i) => filas.push([f.dia, f.r.s, f.hac, f.zona ?? '', f.Lb.n || f.r.lab, f.r.contr || '', f.r.lab === 'fert' ? (f.r.prod || '') : labPgImpl(f.r, f.o), +(+f.r.ha || 0).toFixed(2), f.r.pa ? 'Parcial' : 'Total', f.r.ok ? 'Realizada' : 'Pendiente', f.r.obs || '', i + 1]));
         filas.push(['', '', '', '', `Subtotal ${c.c}`, '', '', ha(c.filas)]); });
       filas.push(['', '', '', '', `Total ${g.S.n}`, '', '', ha(g.R)], []); });
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, hoja(XLSX, filas, [12, 14, 16, 6, 22, 22, 22, 10, 14, 12, 34, 7]), 'Semana');
@@ -1475,7 +1478,7 @@ function labPgImprimir(){
     ${G.map(g => `<h2 style="--c:${g.S.col}">${g.S.ico} ${g.S.n} <span>· ${g.R.length} suertes · ${ha(g.R)} ha</span></h2>
       ${g.contrs.map(c => `<h3>👷 ${esc(c.c)} <span>· ${c.filas.length} suertes · ${ha(c.filas)} ha</span></h3>
         <table><thead><tr><th>#</th><th>Día</th><th>Suerte</th><th>Hacienda</th><th>Labor</th><th>${g.S.k === 'fert' ? 'Producto o mezcla' : 'Implemento'}</th><th>Área (ha)</th><th>Estado</th><th>Observación</th></tr></thead><tbody>
-        ${c.filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.dia)}</td><td><b>${esc(f.r.s)}</b></td><td>${esc(f.hac)}</td><td>${esc(f.Lb.n || f.r.lab)}</td><td>${esc(f.r.lab === 'fert' ? f.r.prod || '' : f.r.impl || '')}</td><td class="n">${msN(f.r.ha, 2)}${f.r.pa ? ' <small>parcial</small>' : ''}</td><td>${f.r.ok ? 'Realizada' : 'Pendiente'}</td><td>${esc(f.r.obs || '')}</td></tr>`).join('')}</tbody></table>`).join('')}`).join('')}
+        ${c.filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.dia)}</td><td><b>${esc(f.r.s)}</b></td><td>${esc(f.hac)}</td><td>${esc(f.Lb.n || f.r.lab)}</td><td>${esc(f.r.lab === 'fert' ? f.r.prod || '' : labPgImpl(f.r, f.o))}</td><td class="n">${msN(f.r.ha, 2)}${f.r.pa ? ' <small>parcial</small>' : ''}</td><td>${f.r.ok ? 'Realizada' : 'Pendiente'}</td><td>${esc(f.r.obs || '')}</td></tr>`).join('')}</tbody></table>`).join('')}`).join('')}
     <div class="firma">Elaborado por: Luis Acosta · Especialista de Ingeniería Agrícola y Operaciones Campo</div>
     <script>setTimeout(() => print(), 300)<\/script></body></html>`);
   v.document.close();
