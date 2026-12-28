@@ -101,7 +101,8 @@ function loadDB(){
       const vigente = c0 === c1 || (!ES_LOCAL && iso(c0) && iso(c1) && c0 > c1);
       if (d && Array.isArray(d.lotes) && vigente) {
         DB = Object.assign(clone(SEED), d);
-        try { if (!localStorage.getItem(BASE_KEY)) guardarBase(SEED); } catch (e) {}
+        try { BASE_MEM = localStorage.getItem(BASE_KEY); BASE_ID = localStorage.getItem(BASE_ID_KEY) || ''; } catch (e) {}
+        if (!BASE_MEM || !BASE_ID) guardarBase(SEED);
         return;
       }
       // Llegó una versión publicada más nueva: los módulos del portal que se editaron aquí y no se
@@ -109,12 +110,24 @@ function loadDB(){
       if (d && Array.isArray(d.lotes)) {
         DB = clone(SEED);
         let base = {}; try { base = JSON.parse(localStorage.getItem(BASE_KEY) || '{}'); } catch (e) {}
-        const conservados = MODULOS_LOCALES.filter(k => d[k] !== undefined && base[k] !== undefined && JSON.stringify(d[k]) !== base[k] && JSON.stringify(d[k]) !== JSON.stringify(SEED[k]));
+        // La copia y su punto de partida deben ir juntos (mismo BASE_ID). Sin esa marca (versiones hasta la 395) la copia podía ser
+        // más vieja que el punto de partida y lo que otros publicaron parecía «borrado aquí»: se toma lo publicado y solo se rescatan labores hechas
+        let parejos = c0 === '2026-12-28T14:38:02.734Z'; try { parejos = parejos || !!localStorage.getItem(BASE_ID_KEY); } catch (e) {}
+        if (!parejos) {
+          const difs = {}; MODULOS_LOCALES.forEach(k => { if (k !== 'maestroSuertes' && k !== 'levante' && d[k] !== undefined && JSON.stringify(d[k]) !== JSON.stringify(SEED[k])) difs[k] = d[k]; });
+          try { localStorage.setItem(STORE_KEY + ':rescate', JSON.stringify(difs)); } catch (e) {}
+          if (d.labores && d.labores.reg && SEED.labores && SEED.labores.reg) DB.labores = labRescatar(d.labores, SEED.labores);
+        }
+        const conservados = !parejos ? [] : MODULOS_LOCALES.filter(k => d[k] !== undefined && base[k] !== undefined && JSON.stringify(d[k]) !== base[k] && JSON.stringify(d[k]) !== JSON.stringify(SEED[k]));
         // Se mezclan solo los cambios hechos aquí con lo nuevo publicado (antes se conservaba el módulo entero y tapaba lo de otros)
         conservados.forEach(k => { let v; try { v = k === 'labores' && SEED.labores && labCopiaVieja(d[k]) && !labCopiaVieja(SEED.labores) ? labRescatar(d[k], SEED.labores) : accMezclar(JSON.parse(base[k]), d[k], SEED[k]); } catch (e) { v = d[k]; }
           if (v === undefined || v === null) delete DB[k]; else DB[k] = clone(v); });
         try { localStorage.setItem(STORE_KEY + ':descartado', raw); } catch (e) {}   // copia de seguridad de lo anterior
-        guardarBase(SEED);
+        // Se guarda ya la copia nueva junto con su punto de partida: si quedaba la vieja, en la siguiente versión lo de otros
+        // parecía un cambio de aquí y al publicar se devolvía (28 dic 2026)
+        const guardar = () => localStorage.setItem(STORE_KEY, JSON.stringify(DB));
+        try { try { guardar(); } catch (e) { localStorage.removeItem(STORE_KEY + ':descartado'); guardar(); } guardarBase(SEED); }
+        catch (e) { guardarBase(SEED, true); }
         const quedan = conservados.filter(k => JSON.stringify(DB[k]) !== JSON.stringify(SEED[k]));
         if (quedan.length) setTimeout(() => toast(`⚠ Se conservaron tus cambios sin publicar en: ${quedan.join(', ')} · recuerda 🚀 Publicar`), 1500);
         return;
@@ -127,17 +140,23 @@ function loadDB(){
 // Módulos del portal que solo se editan a mano (no los trae el Excel semanal) y su copia "tal como se
 // cargó", para saber qué se cambió aquí sin publicar
 const MODULOS_LOCALES = ['fechasAps', 'estructura', 'protocolos', 'proyectos', 'portada', 'agronomia', 'sim', 'ppto2027', 'freatico', 'lluvias', 'cosechaNF', 'maestroSuertes', 'usuarios', 'labores', 'levante'];
-const BASE_KEY = 'comite-aps:base';
-function guardarBase(d){
+const BASE_KEY = 'comite-aps:base', BASE_ID_KEY = 'comite-aps:base-id';
+let BASE_MEM = null, BASE_ID = '';   // punto de partida de ESTA pestaña (otra pestaña puede tener otra versión)
+function escribirBase(){
+  try { localStorage.removeItem(BASE_ID_KEY); localStorage.setItem(BASE_KEY, BASE_MEM); localStorage.setItem(BASE_ID_KEY, BASE_ID); } catch (e) {}
+}
+function guardarBase(d, soloMemoria){
   if (!GUARDA_LOCAL) return;
   const b = {}; MODULOS_LOCALES.forEach(k => { b[k] = JSON.stringify(d[k] === undefined ? null : d[k]); });
-  try { localStorage.setItem(BASE_KEY, JSON.stringify(b)); } catch (e) {}
+  BASE_MEM = JSON.stringify(b); BASE_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  if (!soloMemoria) escribirBase();
 }
 
 function save(){
   if (!GUARDA_LOCAL) return;
   DB.meta.actualizado = new Date().toISOString();
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(DB));
+    if (BASE_MEM && localStorage.getItem(BASE_ID_KEY) !== BASE_ID) escribirBase(); }   // la copia y su punto de partida, siempre de la misma pestaña
   catch (e) { toast('⚠ No se pudo guardar en este navegador'); }
   updateSaveDot();
 }
@@ -212,12 +231,27 @@ ${d.fechasAps && Object.keys(d.fechasAps).length ? `  // Fecha realizada de cada
 // Con el publicador en línea otros usuarios publican sin pasar por este PC: antes de publicar desde aquí se trae lo
 // publicado ahora (GET /datos) y se mezcla de 3 vías (accMezclar, acceso.js): base = lo que se cargó (SEED), mío = DB,
 // srv = lo publicado. Así no se pisan los cambios de Wilmer u otros. Sin publicador o sin internet se publica DB tal cual.
+// Seguro: si lo que se va a publicar deja sin marcar labores que en lo publicado están hechas, pregunta antes
+function labDesmarcadas(pub, d){
+  const h = L => { const r = new Set(); Object.entries((L && L.reg) || {}).forEach(([k, x]) => ['rotur', 'rotur2', 'fert'].forEach(l => { if (x[l] && x[l].tiene === 'si') r.add(k.split('|')[0] + '|' + l); })); return r; };
+  const b = h(d); return [...h(pub)].filter(k => !b.has(k));
+}
+function confirmarDesmarcadas(pub, d){
+  const q = labDesmarcadas(pub, d); if (!q.length) return;
+  const n = {rotur:'1ra o única rot.', rotur2:'2da rot.', fert:'fertilización'};
+  if (!confirm(`⚠ Al publicar quedarían SIN HACER ${q.length} labores que hoy están publicadas como hechas:\n\n${q.slice(0, 15).map(k => { const [s, l] = k.split('|'); return `• ${s} ${n[l]}`; }).join('\n')}${q.length > 15 ? '\n…' : ''}\n\nSi no las desmarcaste tú, toca Cancelar y recarga la página.\n¿Publicar de todos modos?`))
+    throw new Error('Publicación cancelada: no se cambió nada. Recarga la página para ver lo último publicado.');
+}
+let PUB_ACTUAL = null;   // lo publicado, leído al momento de publicar
 async function mezclarConPublicado(d){
+  PUB_ACTUAL = null;
   if (!PUBLICADOR_URL || typeof accMezclar !== 'function') return d;
   let r; try { r = await fetch(PUBLICADOR_URL + '/datos', { cache:'no-store' }).then(x => x.json()); } catch (e) { return d; }
   if (!r || !r.ok || !r.contenido) return d;
   let srv; try { srv = new Function(r.contenido + '\n;return SEED;')(); } catch (e) { return d; }
-  if (!srv || !srv.meta || srv.meta.corte === SEED.meta.corte) return d;   // nadie publicó después de lo que se cargó aquí
+  if (!srv || !srv.meta) return d;
+  PUB_ACTUAL = srv;
+  if (srv.meta.corte === SEED.meta.corte) return d;   // nadie publicó después de lo que se cargó aquí
   const m = clone(d);
   new Set([...Object.keys(srv), ...Object.keys(d)]).forEach(k => { if (k === 'meta') return;
     const v = accMezclar(SEED[k], d[k], srv[k]); if (v === undefined) delete m[k]; else m[k] = v; });
@@ -226,6 +260,7 @@ async function mezclarConPublicado(d){
 // Envía los datos al servidor local, que escribe js/datos.js y ejecuta publicar.ps1
 function publicarDatos(mensaje, publicar = true){
   return mezclarConPublicado(clone(DB)).then(d => {
+  confirmarDesmarcadas((PUB_ACTUAL || SEED).labores, d.labores);
   // corte nuevo: todos los navegadores lo toman (siempre posterior al anterior, aunque el reloj esté atrasado)
   d.meta.corte = new Date(Math.max(Date.now(), (Date.parse(d.meta.corte) || 0) + 1000, (Date.parse(SEED.meta.corte) || 0) + 1000)).toISOString();
   return fetch(API_BASE + 'api/publicar', {

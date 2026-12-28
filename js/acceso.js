@@ -139,6 +139,7 @@ async function accPublicarLinea(s, clave, mensaje, intento = 0){
   if (!r0.ok) throw new Error(r0.error || 'No se pudo leer lo publicado');
   const srv = new Function(r0.contenido + '\n;return SEED;')();
   const modulos = {}; ks.forEach(k => { const v = accMezclar(SEED[k], DB[k], srv[k]); modulos[k] = v === undefined ? null : v; });
+  if (modulos.labores) confirmarDesmarcadas(srv.labores, modulos.labores);
   const r = await fetch(PUBLICADOR_URL + '/publicar', { method:'POST', headers:{ 'Content-Type':'application/json' },
     body: JSON.stringify({ u:s.u, clave, mensaje, sha:r0.sha, modulos }) });
   const j = await jr(r);
