@@ -161,10 +161,20 @@ function labSuertes(conQuitadas){
       // Ya está en el reporte si trae esa suerte con un corte de la misma fecha o posterior (±10 días)
       if (enExcel(x.s, x.ultCorte) || EX.some(f => f.s === x.s && labDias(x.ultCorte, f.f) >= -10) || out.some(y => y.x.s === x.s && labDias(x.ultCorte, y.x.ultCorte) >= -10)) return;
       out.push({x:{s:x.s, hac:x.hac, zona:x.zona, area:x.area, variedad:x.variedad, nCorte:x.nCorte, ultCorte:x.ultCorte, zonaAgro:x.zonaAgro}, bd:null, fuente:'maestro', i:1e6}); });
+  // Bengala: el Excel de caña trae La Luisa, Gertrudis y Lagunas también con código propio (3125, 3124, 3126 · «… BENGALA») y son
+  // las mismas suertes de 3106/3107, 3102 y 3233 (Luis, 28 dic 2026). Si coinciden hacienda, número, área y cosecha (±20 días) con
+  // una que ya está en el control, queda solo la de la hacienda (con sus registros) y toma la fecha de cosecha de la caña
+  // También las que la caña trae con un código que no está en el maestro (3106-410 y 3106-412 son 3107-410 y 3107-412)
+  const nHac = h => String(h || '').replace(/\s*BENGALA\s*$/i, '').trim().toUpperCase(), fuera = new Set();
+  out.filter(b => b.fuente === 'cana' && (/BENGALA\s*$/i.test(b.x.hac) || (ms.length && !porCod[b.x.s]))).forEach(b => { const a = +b.x.area || 0;
+    const o = out.find(y => y !== b && porCod[y.x.s] && !/BENGALA\s*$/i.test(y.x.hac) && y.x.s.slice(4) === b.x.s.slice(4) && nHac(y.x.hac) === nHac(b.x.hac)
+      && Math.abs((+y.x.area || 0) - a) <= Math.max(0.1, a * 0.03) && Math.abs(labDias(y.x.ultCorte, b.x.ultCorte)) <= 20);
+    if (!o) return; fuera.add(b); o.bengala = b.x.s; o.kb = [`${b.x.s}|${b.fk || b.x.ultCorte}`, `${b.x.s}|${b.x.ultCorte}`];
+    if (!o.cana) { o.cana = b.cana; if (o.x.ultCorte !== b.x.ultCorte) { o.fk = o.fk || o.x.ultCorte; o.x.ultCorte = b.x.ultCorte; } } });
   // Clave de los registros: suerte|fecha con que entró al control (fk si la fecha se actualizó con la caña ingresada);
   // si la suerte venía de la caña ingresada (clave suerte|inicio de cosecha) y ya tiene registros, se siguen usando
-  return out.map(o => { const k1 = `${o.x.s}|${o.fk || o.x.ultCorte}`, k2 = o.cana && o.cana.ini ? `${o.x.s}|${o.cana.ini}` : '', k3 = `${o.x.s}|${o.x.ultCorte}`;
-      const key = R[k1] ? k1 : k2 && R[k2] ? k2 : R[k3] ? k3 : k1, d = labDias(o.x.ultCorte, hoy);
+  return out.filter(o => !fuera.has(o)).map(o => { const k1 = `${o.x.s}|${o.fk || o.x.ultCorte}`, k2 = o.cana && o.cana.ini ? `${o.x.s}|${o.cana.ini}` : '', k3 = `${o.x.s}|${o.x.ultCorte}`;
+      const key = R[k1] ? k1 : k2 && R[k2] ? k2 : R[k3] ? k3 : (o.kb || []).find(k => R[k]) || k1, d = labDias(o.x.ultCorte, hoy);
       return Object.assign(o, {dd:Math.max(0, d), enCosecha:d < 0, key}); })
     .map(o => Object.assign(o, {reg:R[o.key] || {}}))
     .map(o => Object.assign(o, {cierre:labCierre(o), quitada:(o.reg.quitar && o.reg.quitar.f) ? o.reg.quitar : null}))
