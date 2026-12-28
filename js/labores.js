@@ -1214,6 +1214,9 @@ function labEnviar(key, labK){
   toast(`📤 ${o.x.s} → programación de la semana del ${labF(w)} · ${Lb.n}`, 3500);
 }
 const LAB_PG_SEC = [{k:'rot', n:'Roturación', ico:'🚜', labs:['rotur', 'rotur2'], col:'#2a78d6'}, {k:'fert', n:'Fertilización', ico:'🌱', labs:['fert'], col:'#1baf7a'}];
+// Botones de sección: además de Roturación y Fertilización, la 1ra y la 2da por aparte (28 dic 2026)
+const LAB_PG_FIL = [LAB_PG_SEC[0], {k:'rotur', n:'1ra roturación', ico:'🚜', labs:['rotur'], col:'#2a78d6'}, {k:'rotur2', n:'2da roturación', ico:'🚜', labs:['rotur2'], col:'#eb6834'}, LAB_PG_SEC[1]];
+const labPgSecDe = k => LAB_PG_FIL.find(S => S.k === k);
 const labPgOrdenContr = c => c === 'Sin asignar' ? 99 : LAB_CONTR.includes(c) ? LAB_CONTR.indexOf(c) : 50;
 // Filtros de la lista (también para Excel e impresión): sección, contratista, hacienda, zona, día, estado y texto
 // (suerte, hacienda, contratista, implemento, producto u observación). sinSec = sin el de sección (para contar las pestañas)
@@ -1234,23 +1237,37 @@ const labPgEdadOk = r => { const e = LAB_PG_EDADES.find(x => x[0] === labE.pgEda
 const labPgImplOk = r => !labE.pgImpl || labE.pgSec === 'fert' || (r.lab !== 'fert' && (r.impl || 'sin') === labE.pgImpl);
 const labPgFiltrar = (F, sinSec) => { const t = norm(labE.pgTxt || '');
   return F.filter(r => { const hz = labPgHacZona(r);
-    return (sinSec || !labE.pgSec || LAB_PG_SEC.find(S => S.k === labE.pgSec).labs.includes(r.lab)) && (!labE.pgContr || (r.contr || 'Sin asignar') === labE.pgContr)
+    return (sinSec || !labE.pgSec || labPgSecDe(labE.pgSec).labs.includes(r.lab)) && (!labE.pgContr || (r.contr || 'Sin asignar') === labE.pgContr)
       && (!labE.pgHac || hz.hac === labE.pgHac) && (!labE.pgZona || String(hz.z) === labE.pgZona)
       && (!labE.pgDia || (labE.pgDia === 'sin' ? !r.dia : r.dia === labE.pgDia)) && (!labE.pgOk || (labE.pgOk === 'ok' ? !!r.ok : !r.ok))
       && (!labE.pgRot || (() => { const ri = labPgRot(r); return ri && (labE.pgRot === 'si' ? ri.comp : !ri.comp); })())
       && labPgEdadOk(r) && labPgImplOk(r)
       && (!t || norm(`${r.s} ${hz.hac} ${r.contr || ''} ${r.impl || ''} ${r.prod || ''} ${r.obs || ''}`).includes(t)); }); };
 const labPgHayFiltro = () => !!(labE.pgContr || labE.pgHac || labE.pgZona || labE.pgDia || labE.pgOk || labE.pgRot || (labE.pgImpl && labE.pgSec !== 'fert') || labE.pgEdad || labE.pgTxt);
-// Grupos: sección (roturación / fertilización) → contratista (lista fija primero, otros, «Sin asignar» al final) → filas por día
+// Grupos: sección (roturación / fertilización) → contratista (lista fija primero, otros, «Sin asignar» al final) → filas por
+// día, o en el orden de ruta puesto a mano (r.ord, 1..n dentro de sección + contratista; las que llegan después van al final)
+const labPgCmp = (a, b) => (a.ord || 1e9) - (b.ord || 1e9) || (a.dia || '9').localeCompare(b.dia || '9') || a.lab.localeCompare(b.lab);
+const labPgHermanas = (L, r) => { const S = LAB_PG_SEC.find(x => x.labs.includes(r.lab)) || LAB_PG_SEC[0]; return L.filter(x => S.labs.includes(x.lab) && (x.contr || '') === (r.contr || '')).sort(labPgCmp); };
+// Pasa la fila id antes o después de la fila ref (las filas ocultas por un filtro conservan su lugar)
+function labPgMover(id, ref, despues){
+  if (!MODO_EDICION || id === ref) return;
+  const L = labProg()[labPgSemana()] || [], r = L.find(x => x.id === id), q = L.find(x => x.id === ref); if (!r || !q) return;
+  const H = labPgHermanas(L, r); if (!H.includes(q)) return;
+  const N = H.filter(x => x !== r); N.splice(N.indexOf(q) + (despues ? 1 : 0), 0, r);
+  if (N.every((x, i) => x === H[i])) return;
+  N.forEach((x, i) => { x.ord = i + 1; }); save(); renderEstadoEdicion(); labE.sucio = true; labProgramacion();
+}
 function labPgGrupos(F){
-  return LAB_PG_SEC.map(S => { const R = F.filter(r => S.labs.includes(r.lab)), m = {};
+  const f1 = labPgSecDe(labE.pgSec), secs = f1 && !LAB_PG_SEC.includes(f1) ? [f1] : LAB_PG_SEC;
+  return secs.map(S => { const R = F.filter(r => S.labs.includes(r.lab)), m = {};
     R.forEach(r => (m[r.contr || 'Sin asignar'] = m[r.contr || 'Sin asignar'] || []).push(r));
     return {S, R, contrs:Object.keys(m).sort((a, b) => labPgOrdenContr(a) - labPgOrdenContr(b) || a.localeCompare(b))
-      .map(c => ({c, filas:m[c].slice().sort((a, b) => (a.dia || '9').localeCompare(b.dia || '9') || a.lab.localeCompare(b.lab))}))}; }).filter(g => g.R.length);
+      .map(c => ({c, filas:m[c].slice().sort(labPgCmp)}))}; }).filter(g => g.R.length);
 }
 function labProgramacion(){
   const el = (() => { let e = document.getElementById('lab-pg'); if (!e) { e = document.createElement('div'); e.id = 'lab-pg'; document.body.appendChild(e); labPgEventos(e); } return e; })();
   labPgMapa = null; labPgRotMapa = null;
+  const c0 = el.querySelector('.ms-cuerpo'), y0 = c0 ? c0.scrollTop : 0, t0 = el.querySelector('.pg-tw'), x0 = t0 ? t0.scrollLeft : 0;   // al redibujar no se pierde el lugar
   const ed = MODO_EDICION, dis = ed ? '' : 'disabled', w = labPgSemana(), dom = labMas(w, 6), F = labProg()[w] || [];
   const T = labSuertes(), porKey = new Map(T.map(o => [o.key, o]));
   // Filas enviadas antes: si les falta contratista, implemento o producto y la ficha ya los tiene (tentativos), se traen
@@ -1272,8 +1289,8 @@ function labProgramacion(){
   const fila = (r, i) => { const o = porKey.get(r.key), Lb = LAB_LABORES.find(L => L.k === r.lab) || LAB_LABORES[0], area = o ? o.x.area : null;
     const queCampo = r.lab === 'fert' ? `<input type="text" ${dis} data-pg="${r.id}|prod" value="${esc(r.prod || '')}" placeholder="Producto o mezcla" list="lf-dl-prod">`
       : `<select ${dis} data-pg="${r.id}|impl">${opt('', '— Implemento —', r.impl || '')}${LAB_IMPL.map(x => opt(x, x, r.impl)).join('')}${r.impl && !LAB_IMPL.includes(r.impl) ? opt(r.impl, r.impl, r.impl) : ''}</select>`;
-    return `<tr class="${r.ok ? 'pg-ok' : ''}" style="--c:${Lb.col}">
-      <td class="pg-n">${i + 1}</td>
+    return `<tr class="${r.ok ? 'pg-ok' : ''}" style="--c:${Lb.col}" data-pg-fila="${r.id}">
+      <td class="pg-n">${ed ? `<button type="button" class="pg-mv" data-pg-mv="${r.id}" title="Arrástrala hacia arriba o hacia abajo para ordenar la ruta (o usa las flechas ↑ ↓ del teclado)" aria-label="Mover ${esc(r.s)} en la ruta">⠿</button>` : ''}<span>${i + 1}</span></td>
       <td class="pg-s"><b>${esc(r.s)}</b><small>${esc(msHacN(o ? o.x.hac : r.hac) || '')}${(o ? o.x.zona : r.z) != null ? ` · Z${esc(o ? o.x.zona : r.z)}` : ''}${area ? ` · ${msN(area, 2)} ha` : ''}${o ? ` · ${o.dd} d` : ''}</small>${r.lab === 'fert' ? rotBadge(o) : ''}</td>
       <td data-l="Labor"><select ${dis} data-pg="${r.id}|lab" class="pg-lab">${LAB_LABORES.map(L => opt(L.k, `${L.ico} ${L.n}`, r.lab)).join('')}</select></td>
       <td data-l="Día"><select ${dis} data-pg="${r.id}|dia">${opt('', '— Día —', r.dia || '')}${DIAS.map((d, j) => { const f = labMas(w, j); return opt(f, `${d} ${+f.slice(8)}`, r.dia); }).join('')}</select></td>
@@ -1287,18 +1304,17 @@ function labProgramacion(){
   // Filtros: labE.pgSec ('' | 'rot' | 'fert') y labE.pgContr (un contratista o todos)
   const Fv = labPgFiltrar(F), G = labPgGrupos(Fv), suma = R => sum(R, r => +r.ha || 0), sumOk = R => sum(R.filter(r => r.ok), r => +r.ha || 0);
   const resumen = R => `${R.length} suerte${R.length === 1 ? '' : 's'} · <b>${msN(suma(R), 1)} ha</b>${sumOk(R) ? ` · <em>${msN(sumOk(R), 1)} ha realizadas</em>` : ''}`;
-  let n = 0;
   const filas = G.map(g => `<tr class="pg-g1" style="--c:${g.S.col}"><td colspan="9">${g.S.ico} <b>${g.S.n}</b> <span>${resumen(g.R)}</span></td></tr>`
-    + g.contrs.map(c => `<tr class="pg-g2" style="--c:${g.S.col}"><td colspan="9">👷 <b>${esc(c.c)}</b> <span>${resumen(c.filas)}</span></td></tr>${c.filas.map(r => fila(r, n++)).join('')}`).join('')).join('');
+    + g.contrs.map(c => `<tr class="pg-g2" style="--c:${g.S.col}"><td colspan="9">👷 <b>${esc(c.c)}</b> <span>${resumen(c.filas)}</span>${ed && c.filas.some(r => r.ord) ? ` <button type="button" class="pg-ordia" data-pg-ordia="${c.filas[0].id}" title="Borra el orden puesto a mano de este contratista y vuelve al orden por día">↺ Ordenar por día</button>` : ''}</td></tr>${c.filas.map(fila).join('')}`).join('')).join('');
   const contrsSemana = [...new Set(F.map(r => r.contr || 'Sin asignar'))].sort((a, b) => labPgOrdenContr(a) - labPgOrdenContr(b) || a.localeCompare(b));
-  const Fs = labPgFiltrar(F, true), cuentaSec = k => Fs.filter(r => !k || LAB_PG_SEC.find(S => S.k === k).labs.includes(r.lab)).length;
+  const Fs = labPgFiltrar(F, true), cuentaSec = k => Fs.filter(r => !k || labPgSecDe(k).labs.includes(r.lab)).length;
   const hacsSemana = [...new Set(F.map(r => labPgHacZona(r).hac).filter(Boolean))].sort();
   const zonasSemana = [...new Set(F.map(r => labPgHacZona(r).z).filter(z => z != null).map(String))].sort();
   // Cuántas quedarían con cada opción, según los demás filtros
   const cuantas = (campo, v) => { const g = labE[campo]; labE[campo] = v; const k = labPgFiltrar(F).length; labE[campo] = g; return k; };
   const implsSemana = [...LAB_IMPL, ...new Set(F.filter(r => r.lab !== 'fert' && r.impl && !LAB_IMPL.includes(r.impl)).map(r => r.impl))];
   if (labE.pgImpl && labE.pgImpl !== 'sin' && !implsSemana.includes(labE.pgImpl)) implsSemana.push(labE.pgImpl);
-  const filtros = F.length ? `<div class="pg-filtros"><span class="lab-pills">${[['', 'Todo'], ...LAB_PG_SEC.map(S => [S.k, `${S.ico} ${S.n}`])].map(([v, t]) => `<button type="button" class="${(labE.pgSec || '') === v ? 'on' : ''}" data-pg-sec="${v}">${t} <b>${cuentaSec(v)}</b></button>`).join('')}</span>
+  const filtros = F.length ? `<div class="pg-filtros"><span class="lab-pills">${[['', 'Todo'], ...LAB_PG_FIL.map(S => [S.k, `${S.ico} ${S.n}`])].map(([v, t]) => `<button type="button" class="${(labE.pgSec || '') === v ? 'on' : ''}" data-pg-sec="${v}">${t} <b>${cuentaSec(v)}</b></button>`).join('')}</span>
       <select data-pg-f="pgContr" title="Contratista">${opt('', 'Todos los contratistas', labE.pgContr || '')}${contrsSemana.map(c => opt(c, c, labE.pgContr || '')).join('')}</select>
       <select data-pg-f="pgHac" title="Hacienda">${opt('', 'Todas las haciendas', labE.pgHac || '')}${hacsSemana.map(h => opt(h, msHacN(h), labE.pgHac || '')).join('')}</select>
       <select data-pg-f="pgZona" title="Zona">${opt('', 'Todas las zonas', labE.pgZona || '')}${zonasSemana.map(z => opt(z, 'Zona ' + z, labE.pgZona || '')).join('')}</select>
@@ -1319,8 +1335,9 @@ function labProgramacion(){
       ${filtros}
       ${F.length ? (Fv.length ? `<div class="pg-tw"><table class="pg-t"><thead><tr><th>#</th><th>Suerte</th><th>Labor</th><th>Día</th><th>Contratista</th><th>Implemento / producto</th><th>Área (ha)</th><th>Observación</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : '<div class="li-vacio">Nada con ese filtro.</div>')
         : `<div class="li-vacio">No hay suertes en esta semana.${ed ? ' En la tabla, toca <b>📤 Enviar</b> en cada suerte que vaya a trabajarse (con una labor elegida arriba se envía esa labor).' : ''}</div>`}
-      ${ed ? '<p class="meta lf-ayuda">El día queda como fecha programada de la labor; contratista, implemento y producto se copian a la ficha 📝; «Pendiente» → «Realizada» la deja hecha en la ficha. Recuerda 🚀 Publicar.</p>' : ''}
+      ${ed ? '<p class="meta lf-ayuda">Para ordenar la ruta, arrastra <b>⠿</b> hacia arriba o hacia abajo dentro del mismo contratista. El día queda como fecha programada de la labor; contratista, implemento y producto se copian a la ficha 📝; «Pendiente» → «Realizada» la deja hecha en la ficha. Recuerda 🚀 Publicar.</p>' : ''}
     </div></div><datalist id="lf-dl-contr">${labSugerencias('contr').filter(c => !LAB_CONTR.includes(c)).map(v => `<option value="${esc(v)}">`).join('')}</datalist><datalist id="lf-dl-prod">${labSugerencias('prod').map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>`;
+  const c1 = el.querySelector('.ms-cuerpo'), t1 = el.querySelector('.pg-tw'); if (c1 && y0) c1.scrollTop = y0; if (t1 && x0) t1.scrollLeft = x0;
 }
 function labPgCerrar(){ const e = document.getElementById('lab-pg'); if (e) e.innerHTML = ''; labE.pgOtro = {}; if (labE.sucio) { labE.sucio = false; renderVista(); } }
 // Cambia un dato de una fila y lo pasa a la ficha (sin redibujar toda la página; se redibuja al cerrar)
@@ -1332,6 +1349,7 @@ function labPgPoner(id, campo, valor, redibujar){
   if (campo === 'ha') valor = valor === '' ? '' : +String(valor).replace(',', '.');
   if (valor === '' || valor == null) delete r[campo]; else r[campo] = valor;
   const k = r.lab, key = r.key;
+  if (campo === 'contr' || (campo === 'lab' && (k === 'fert') !== (viejo.lab === 'fert'))) delete r.ord;   // pasa a otro grupo: entra al final de esa ruta
   if (campo === 'lab') {   // cambió la labor: la fecha programada y lo copiado pasan a la nueva labor
     const v = ((DB.labores.reg || {})[key] || {})[viejo.lab] || {}; if (viejo.dia && v.p === viejo.dia) labSet(key, viejo.lab, 'p', '');
     delete r.impl; delete r.prod; const o = labSuertes().find(y => y.key === key), Lb = LAB_LABORES.find(L => L.k === k); if (o && Lb) r.ha = +(+labHa(o, Lb)).toFixed(2);
@@ -1362,6 +1380,9 @@ function labPgEventos(e){
     if (t.closest('[data-pg-xl]')) { labPgExcel(); return; }
     if (t.closest('[data-pg-imp]')) { labPgImprimir(); return; }
     if (!MODO_EDICION) return;
+    const od = t.closest('[data-pg-ordia]');
+    if (od) { const L = labProg()[labPgSemana()] || [], r = L.find(x => x.id === od.dataset.pgOrdia); if (!r) return;
+      labPgHermanas(L, r).forEach(x => { delete x.ord; }); save(); renderEstadoEdicion(); labE.sucio = true; labProgramacion(); return; }
     // Área Total / Parcial: total = toda la suerte; parcial = escribir las hectáreas (pasa a la ficha como área a programar)
     const pa = t.closest('[data-pg-pa]');
     if (pa) { const [id, v] = pa.dataset.pgPa.split('|'), L = labProg()[labPgSemana()] || [], r = L.find(x => x.id === id); if (!r || !!r.pa === (v === '1')) return;
@@ -1391,6 +1412,32 @@ function labPgEventos(e){
   e.addEventListener('input', ev => { if (ev.target.id !== 'pg-txt') return; labE.pgTxt = ev.target.value; clearTimeout(espera);
     espera = setTimeout(() => { const pos = ev.target.selectionStart; labProgramacion(); const i = document.getElementById('pg-txt'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }, 300); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && e.innerHTML) labPgCerrar(); });
+  // ⠿ Ordenar la ruta: con el teclado (↑ ↓) o arrastrando (ratón y dedo; con ratón también desde el código de la suerte)
+  const vecina = (tr, d) => { const v = d < 0 ? tr.previousElementSibling : tr.nextElementSibling; return v && v.dataset.pgFila ? v : null; };
+  e.addEventListener('keydown', ev => { const b = ev.target.closest('[data-pg-mv]'), d = ev.key === 'ArrowUp' ? -1 : ev.key === 'ArrowDown' ? 1 : 0; if (!b || !d) return; ev.preventDefault();
+    const v = vecina(b.closest('tr'), d); if (!v) return; const id = b.dataset.pgMv; labPgMover(id, v.dataset.pgFila, d > 0);
+    const n = e.querySelector(`[data-pg-mv="${id}"]`); if (n) { n.focus({preventScroll:true}); n.scrollIntoView({block:'nearest'}); } });
+  e.addEventListener('pointerdown', ev => { if (!MODO_EDICION || ev.button || !ev.isPrimary) return;
+    if (!ev.target.closest('[data-pg-mv]') && !(ev.pointerType === 'mouse' && ev.target.closest('.pg-s'))) return;
+    const tr = ev.target.closest('tr[data-pg-fila]'), caja = e.querySelector('.ms-cuerpo'); if (!tr || !caja) return;
+    if (ev.pointerType === 'mouse') ev.preventDefault();
+    const pid = ev.pointerId, G = [tr]; for (let v = tr; (v = vecina(v, -1));) G.unshift(v); for (let v = tr; (v = vecina(v, 1));) G.push(v);
+    const y0 = ev.clientY, s0 = caja.scrollTop; let y = y0, activo = false, dest = null, reloj = 0;
+    const marca = () => { G.forEach(x => x.classList.remove('pg-antes', 'pg-desp')); if (dest) dest.tr.classList.add(dest.d ? 'pg-desp' : 'pg-antes'); };
+    const pinta = () => { tr.style.transform = `translateY(${y - y0 + caja.scrollTop - s0}px)`; dest = null;
+      const O = G.filter(x => x !== tr), i = O.findIndex(x => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; });
+      if (O.length) dest = i < 0 ? {tr:O[O.length - 1], d:true} : {tr:O[i], d:false}; marca(); };
+    const rueda = () => { const r = caja.getBoundingClientRect(), v = y < r.top + 60 ? y - r.top - 60 : y > r.bottom - 60 ? y - r.bottom + 60 : 0; if (v) { caja.scrollTop += Math.max(-18, Math.min(18, v / 3)); pinta(); } };
+    const mueve = m => { if (m.pointerId !== pid) return; y = m.clientY;
+      if (!activo) { if (Math.abs(y - y0) < 5) return; activo = true; tr.classList.add('pg-mueve'); e.classList.add('pg-arr'); reloj = setInterval(rueda, 16); }
+      m.preventDefault(); pinta(); };
+    const fin = (m, si) => { if (m.pointerId !== undefined && m.pointerId !== pid) return; clearInterval(reloj);
+      document.removeEventListener('pointermove', mueve); document.removeEventListener('pointerup', suelta); document.removeEventListener('pointercancel', corta); window.removeEventListener('keydown', esc1, true);
+      if (!activo) return; const D = dest; dest = null; marca(); tr.style.transform = ''; tr.classList.remove('pg-mueve'); e.classList.remove('pg-arr');
+      const traga = c => { c.stopPropagation(); c.preventDefault(); }; window.addEventListener('click', traga, true); setTimeout(() => window.removeEventListener('click', traga, true), 0);   // soltar por fuera no cierra la ventana
+      if (si && D && tr.isConnected) labPgMover(tr.dataset.pgFila, D.tr.dataset.pgFila, D.d); };
+    const suelta = m => fin(m, true), corta = m => fin(m, false), esc1 = k => { if (k.key === 'Escape' && activo) { k.stopImmediatePropagation(); fin(k, false); } };
+    document.addEventListener('pointermove', mueve, {passive:false}); document.addEventListener('pointerup', suelta); document.addEventListener('pointercancel', corta); window.addEventListener('keydown', esc1, true); });
 }
 // Filas de la semana con lo que muestra la lista (mismos filtros), agrupadas como en pantalla: sección → contratista → día
 function labPgFilas(){
@@ -1400,20 +1447,20 @@ function labPgFilas(){
     return {r, o, Lb, hac:msHacN(o ? o.x.hac : r.hac) || '', zona:o ? o.x.zona : r.z, dia:r.dia ? `${['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][new Date(r.dia + 'T00:00:00').getDay()]} ${labF(r.dia)}` : ''}; };
   return labPgGrupos(labPgFiltrar(labProg()[w] || [])).map(g => ({S:g.S, R:g.R, contrs:g.contrs.map(c => ({c:c.c, filas:c.filas.map(info)}))}));
 }
-const labPgFiltroTxt = () => [labE.pgSec ? LAB_PG_SEC.find(S => S.k === labE.pgSec).n : '', labE.pgContr || '', labE.pgHac ? msHacN(labE.pgHac) : '', labE.pgZona ? 'Zona ' + labE.pgZona : '',
+const labPgFiltroTxt = () => [labE.pgSec ? labPgSecDe(labE.pgSec).n : '', labE.pgContr || '', labE.pgHac ? msHacN(labE.pgHac) : '', labE.pgZona ? 'Zona ' + labE.pgZona : '',
   labE.pgDia ? (labE.pgDia === 'sin' ? 'Sin día' : labF(labE.pgDia)) : '', labE.pgOk ? (labE.pgOk === 'ok' ? 'Realizadas' : 'Pendientes') : '',
   labE.pgImpl && labE.pgSec !== 'fert' ? (labE.pgImpl === 'sin' ? 'Sin implemento' : labE.pgImpl) : '', labE.pgEdad ? (LAB_PG_EDADES.find(x => x[0] === labE.pgEdad) || [])[1] + ' después de cosecha' : '',
   labE.pgRot ? (labE.pgRot === 'si' ? 'Roturación completa' : 'Falta roturación') : '', labE.pgTxt ? `«${labE.pgTxt}»` : ''].filter(Boolean).join(' · ');
 function labPgExcel(){
   cargarXLSX().then(XLSX => { const w = labPgSemana(), G = labPgFilas(), ha = R => +sum(R, x => +(x.r || x).ha || 0).toFixed(2);
     const filas = [['Programación semanal · Control labores campo'], [`Semana del ${labF(w)} al ${labF(labMas(w, 6))}${labPgFiltroTxt() ? ' · ' + labPgFiltroTxt() : ''}`], []];
-    const cab = ['Día', 'Suerte', 'Hacienda', 'Zona', 'Labor', 'Contratista', 'Implemento / producto', 'Área (ha)', 'Total / parcial', 'Estado', 'Observación'];
+    const cab = ['Día', 'Suerte', 'Hacienda', 'Zona', 'Labor', 'Contratista', 'Implemento / producto', 'Área (ha)', 'Total / parcial', 'Estado', 'Observación', 'Orden'];
     G.forEach(g => { filas.push([`${g.S.n.toUpperCase()} · ${g.R.length} suertes · ${ha(g.R)} ha`], cab);
       g.contrs.forEach(c => { filas.push([`Contratista: ${c.c}`]);
-        c.filas.forEach(f => filas.push([f.dia, f.r.s, f.hac, f.zona ?? '', f.Lb.n || f.r.lab, f.r.contr || '', f.r.lab === 'fert' ? (f.r.prod || '') : (f.r.impl || ''), +(+f.r.ha || 0).toFixed(2), f.r.pa ? 'Parcial' : 'Total', f.r.ok ? 'Realizada' : 'Pendiente', f.r.obs || '']));
+        c.filas.forEach((f, i) => filas.push([f.dia, f.r.s, f.hac, f.zona ?? '', f.Lb.n || f.r.lab, f.r.contr || '', f.r.lab === 'fert' ? (f.r.prod || '') : (f.r.impl || ''), +(+f.r.ha || 0).toFixed(2), f.r.pa ? 'Parcial' : 'Total', f.r.ok ? 'Realizada' : 'Pendiente', f.r.obs || '', i + 1]));
         filas.push(['', '', '', '', `Subtotal ${c.c}`, '', '', ha(c.filas)]); });
       filas.push(['', '', '', '', `Total ${g.S.n}`, '', '', ha(g.R)], []); });
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, hoja(XLSX, filas), 'Semana');
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, hoja(XLSX, filas, [12, 14, 16, 6, 22, 22, 22, 10, 14, 12, 34, 7]), 'Semana');
     XLSX.writeFile(wb, `programacion-labores-${w}.xlsx`); });
 }
 function labPgImprimir(){
@@ -1427,8 +1474,8 @@ function labPgImprimir(){
     <h1>📅 Programación semanal · Control labores campo</h1><p>Riopaila Agrícola S.A. · Semana del ${labF(w)} al ${labF(labMas(w, 6))}${labPgFiltroTxt() ? ' · ' + esc(labPgFiltroTxt()) : ''} · ${nT} suertes · ${ha(G.flatMap(g => g.R))} ha</p>
     ${G.map(g => `<h2 style="--c:${g.S.col}">${g.S.ico} ${g.S.n} <span>· ${g.R.length} suertes · ${ha(g.R)} ha</span></h2>
       ${g.contrs.map(c => `<h3>👷 ${esc(c.c)} <span>· ${c.filas.length} suertes · ${ha(c.filas)} ha</span></h3>
-        <table><thead><tr><th>Día</th><th>Suerte</th><th>Hacienda</th><th>Labor</th><th>${g.S.k === 'fert' ? 'Producto o mezcla' : 'Implemento'}</th><th>Área (ha)</th><th>Estado</th><th>Observación</th></tr></thead><tbody>
-        ${c.filas.map(f => `<tr><td>${esc(f.dia)}</td><td><b>${esc(f.r.s)}</b></td><td>${esc(f.hac)}</td><td>${esc(f.Lb.n || f.r.lab)}</td><td>${esc(f.r.lab === 'fert' ? f.r.prod || '' : f.r.impl || '')}</td><td class="n">${msN(f.r.ha, 2)}${f.r.pa ? ' <small>parcial</small>' : ''}</td><td>${f.r.ok ? 'Realizada' : 'Pendiente'}</td><td>${esc(f.r.obs || '')}</td></tr>`).join('')}</tbody></table>`).join('')}`).join('')}
+        <table><thead><tr><th>#</th><th>Día</th><th>Suerte</th><th>Hacienda</th><th>Labor</th><th>${g.S.k === 'fert' ? 'Producto o mezcla' : 'Implemento'}</th><th>Área (ha)</th><th>Estado</th><th>Observación</th></tr></thead><tbody>
+        ${c.filas.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${esc(f.dia)}</td><td><b>${esc(f.r.s)}</b></td><td>${esc(f.hac)}</td><td>${esc(f.Lb.n || f.r.lab)}</td><td>${esc(f.r.lab === 'fert' ? f.r.prod || '' : f.r.impl || '')}</td><td class="n">${msN(f.r.ha, 2)}${f.r.pa ? ' <small>parcial</small>' : ''}</td><td>${f.r.ok ? 'Realizada' : 'Pendiente'}</td><td>${esc(f.r.obs || '')}</td></tr>`).join('')}</tbody></table>`).join('')}`).join('')}
     <div class="firma">Elaborado por: Luis Acosta · Especialista de Ingeniería Agrícola y Operaciones Campo</div>
     <script>setTimeout(() => print(), 300)<\/script></body></html>`);
   v.document.close();
