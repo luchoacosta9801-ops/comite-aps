@@ -1,7 +1,7 @@
 // Datos publicados del Comité APS. Archivo generado por la app ("Publicar para todos");
 // cambiar meta.corte hace que los navegadores descarten lo guardado y tomen estos datos.
 const SEED = {
-  meta: {"fecha":"3 Nov 2026","semana":"Semana 45","corte":"2026-12-28T14:26:41.132Z","pptoTotal":620.24},
+  meta: {"fecha":"3 Nov 2026","semana":"Semana 45","corte":"2026-12-28T14:30:47.988Z","pptoTotal":620.24},
   lotes: [
     {"s":"3110-050","h":"NORMANDIA","z":2,"a":8.33,"c":"CAÑA","d":278,"e":"SEMBRADA","p":"SI","v":"CC 01-1940"},
     {"s":"3501-050","h":"RIOPAILA","z":1,"a":8.62,"c":"CAÑA","d":314,"e":"SEMBRADA","p":"SI","v":"CC 01-1940"},
@@ -50,7 +50,7 @@ const SEED = {
     {"s":"3418-030","h":"LA PAILA","z":1,"a":16.59,"c":"CAÑA","d":406,"e":"SEMBRADA","p":"NO","v":"CC 11-600"},
     {"s":"3106-361","h":"LA LUISA","z":1,"a":6.25,"c":"CAÑA","d":360,"e":"SEMBRADA","p":"NO","v":"CC 97-7170"},
     {"s":"3426-020","h":"MEDIA LUNA","z":2,"a":10.26,"c":"CAÑA","d":320,"e":"SEMBRADA","p":"NO","v":"CC 01-1940"},
-    {"s":"3111-050","h":"PERALONSO","z":2,"a":10.21,"c":"ARROZ","d":374,"e":"PENDIENTE","p":"SI","v":"CC 11-595"},
+    {"s":"3111-050","h":"PERALONSO","z":2,"a":10.21,"c":"ARROZ","d":374,"e":"SEMBRADA","p":"SI","v":"CC 11-595"},
     {"s":"3111-290","h":"PERALONSO","z":2,"a":7.68,"c":"ARROZ","d":363,"e":"PENDIENTE","p":"SI","v":"CC 01-1940"},
     {"s":"3106-100","h":"LA LUISA","z":1,"a":17.11,"c":"CAÑA","d":385,"e":"PENDIENTE","p":"SI","v":"CC 01-1940"},
     {"s":"3118-161","h":"ZAMBRANO","z":1,"a":3.97,"c":"CAÑA","d":25,"e":"PENDIENTE","p":"SI","v":"CC 11-595"},
@@ -62,12 +62,11 @@ const SEED = {
     {"h":"PERALONSO","s":"3111-090","a":12.95,"d":206,"variedad":null,"semillero":null,"bandereo":null,"cont":"ANDRUSV"}
   ],
   proceso: [
-    {"hac":"PERALONSO","z":2,"sue":"3111-090","area":12.95,"dias":206,"cont":"RIOCAST","labor":"PULIDA","obs":"EN PROCESO","variedad":null},
+    {"hac":"PERALONSO","z":2,"sue":"3111-090","area":12.95,"dias":206,"cont":"RIOCAST","labor":"PULIDA","obs":"SIN INICIAR 1ER PASE","variedad":null},
     {"hac":"PERALONSO","z":2,"sue":"3111-131","area":15.03,"dias":276,"cont":"RIOCAST","labor":"DESCEPADA","obs":"SIN INICIAR","variedad":null},
-    {"hac":"PERALONSO","z":2,"sue":"3111-050","area":10.21,"dias":374,"cont":"—","labor":"NIVELACION","obs":"LAND PLANE REALIZADO","variedad":null},
-    {"hac":"PERALONSO","z":2,"sue":"3111-290","area":7.68,"dias":363,"cont":"—","labor":"NIVELACION","obs":"TERMINADA","variedad":null},
+    {"hac":"PERALONSO","z":2,"sue":"3111-290","area":7.68,"dias":363,"cont":"—","labor":"NIVELACION","obs":"EN PROCESO SIEMBRA","variedad":null},
     {"hac":"LA LUISA","z":1,"sue":"3106-100","area":17.11,"dias":385,"cont":"—","labor":"DESCEPADA","obs":"2 PASE REALIZADO","variedad":null},
-    {"hac":"ZAMBRANO","z":1,"sue":"3118-161","area":3.97,"dias":25,"cont":"—","labor":"DESCEPADA","obs":"SIN INICIAR","variedad":null},
+    {"hac":"ZAMBRANO","z":1,"sue":"3118-161","area":3.97,"dias":25,"cont":"—","labor":"DESCEPADA","obs":"1 PASE REALIZADO","variedad":null},
     {"hac":"PERALONSO","z":2,"sue":"3111-370","area":8.07,"dias":385,"cont":"RIOCAS","labor":"DESCEPADA","obs":"1 PASE REALIZADO","variedad":null},
     {"hac":"NORMANDIA","z":2,"sue":"3110-200","area":17.24,"dias":202,"cont":"—","labor":"DESCEPADA","obs":"SIN INICIAR","variedad":null}
   ],
