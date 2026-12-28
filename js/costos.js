@@ -3,7 +3,7 @@
 //  · Documents\LIQUIDACIONES\Reporte planilla\*.xlsx (hoja RESULTADOS): una fila por recurso de cada planilla
 //  · Documents\LIQUIDACIONES\REPORTE … PROGRAMACION ….xlsm (hoja Labores): columna A = APS / LEV, columna B = código de actividad
 // Solo cuentan los códigos marcados en la columna A. Lo leído se guarda resumido en IndexedDB de este navegador.
-const costE = {vista:'', sim:'aps', orden:'tot', asc:false, lev:'proc', aps:'comite', anio:'', zona:'', txt:'', ver:new Set(), tRot:null, tFert:null};
+const costE = {vista:'', sim:'aps', orden:'tot', asc:false, lev:'proc', aps:'comite', vs:'semb', por:'', arroz:'', pp:'', anio:'', zona:'', txt:'', ver:new Set(), tRot:null, tFert:null};
 let COSTOS = null, costEstado = '', costTrabajo = null;
 const COST_FERT = c => /^(515|517|591)$/.test(c);
 // APS: códigos 100 a 199 = adecuación; de 200 en adelante = preparación (Luis, 28 dic 2026)
@@ -50,6 +50,7 @@ function costCargar(aviso){
   if (costTrabajo) return costTrabajo;
   const H = {cache:'no-store', headers:{'X-Comite':'1'}};
   costTrabajo = (async () => {
+    await costPptoCargar();
     const r = await fetch(API_BASE + 'api/planillas?info=1', H);
     if (r.status === 404 && !/json/.test(r.headers.get('Content-Type') || '')) throw new Error('El servidor de este PC todavía es el anterior: hay que reiniciarlo para que lea los costos');
     const I = await r.json(); if (!I.ok) throw new Error(I.error || 'No se pudo leer la carpeta');
@@ -97,17 +98,71 @@ function costLevante(){
   return {L:out, usado, total:sum(COSTOS.regs.filter(x => x.t === 'lev'), x => x.v)};
 }
 // ── APS: suertes del comité (en proceso o sembradas) y otras que tengan costos con códigos de APS ──
-function costAPS(){
+function costAPS(todo){   // todo = sin el filtro de año
   const M = {}, add = (s, d) => { if (!s) return; const x = M[s] = M[s] || {s, hac:'', z:'', a:0, est:''}; Object.keys(d).forEach(k => { if (d[k] && !x[k]) x[k] = d[k]; }); };
   DB.proceso.forEach(r => add(r.sue, {hac:r.hac, z:String(r.z ?? ''), a:+r.area || 0, est:'proc'}));
   DB.lotes.forEach(l => add(l.s, {hac:l.h, z:String(l.z ?? ''), a:+l.a || 0, est:l.e === 'SEMBRADA' ? 'semb' : 'pend'}));
-  const reg = COSTOS.regs.filter(x => x.t === 'aps' && (!costE.anio || x.f.startsWith(costE.anio))), R = {}; reg.forEach(x => (R[x.s] = R[x.s] || []).push(x));
+  const reg = COSTOS.regs.filter(x => x.t === 'aps' && (todo || !costE.anio || x.f.startsWith(costE.anio))), R = {}; reg.forEach(x => (R[x.s] = R[x.s] || []).push(x));
   const ms = {}; (typeof maestroSuertes === 'function' && maestroSuertes() ? msFilas() : []).forEach(x => { if (!ms[x.s]) ms[x.s] = x; });
   Object.keys(R).forEach(s => { const m = ms[s] || {}; if (!M[s]) add(s, {hac:m.hac, z:String(m.zona ?? ''), a:+m.area || 0, est:'otra'}); });
   return Object.values(M).map(x => { const r = R[x.s] || [], tot = sum(r, y => y.v), arr = sum(r.filter(y => y.az), y => y.v), ade = sum(r.filter(y => COST_ADE(y.c)), y => y.v), pre = tot - ade;
     return Object.assign(x, {hac:msHacN(x.hac), R:r, tot, arr, ade, pre, adeHa:x.a ? ade / x.a : 0, preHa:x.a ? pre / x.a : 0, ha:x.a ? tot / x.a : 0, f:r.reduce((a, y) => y.f > a ? y.f : a, '')}); });
 }
 const COST_EST = {proc:'🔄 En proceso', semb:'✅ Sembrada', pend:'⏳ Pendiente', otra:'Fuera del comité'};
+
+// ── ⚖️ Real vs presupuesto 2026 (APS) ──
+// Presupuesto $/ha de adecuación y de preparación por hacienda (4 primeros dígitos): hoja TARIFAS del Excel del comité, en
+// _privado/ppto-aps-2026.json (solo este PC). La otra opción es el presupuesto general del simulador (DB.sim.ppto).
+let COST_PPTO = null;
+function costPptoCargar(){
+  if (COST_PPTO) return Promise.resolve();
+  return fetch('_privado/ppto-aps-2026.json', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.sectores) COST_PPTO = j; }).catch(() => {});
+}
+function costPptoSim(){
+  const adec = new Set(((DB.sim && DB.sim.labores) || []).filter(l => l.adec).map(l => l.ppto)), v = f => sum(((DB.sim && DB.sim.ppto) || []).filter(f), l => (+l.cant || 0) * (+l.costo || 0));
+  return [v(l => adec.has(l.labor)), v(l => !adec.has(l.labor))];
+}
+const costPptoDe = s => costE.pp === 'sim' || !COST_PPTO ? costPptoSim() : COST_PPTO.sectores[s.slice(0, 4)] || [0, 0];
+// Cada grupo se compara solo si la suerte ya tiene costo en ese grupo: un $0 no es un ahorro, es una labor sin planilla
+function costVs(){
+  return costAPS(true).filter(x => x.est !== 'otra' && x.a).map(x => { const R = costE.arroz === 'con' ? x.R : x.R.filter(y => !y.az), p = costPptoDe(x.s), o = {s:x.s, hac:x.hac, z:x.z, a:x.a, est:x.est, R, arr:x.arr, n:1};
+    ['ade', 'pre'].forEach((k, i) => { const v = sum(R.filter(y => COST_ADE(y.c) === (k === 'ade')), y => y.v), ok = v > 0 && p[i] > 0; o[k + 'R'] = ok ? v : 0; o[k + 'P'] = ok ? p[i] * x.a : 0; o[k + 'A'] = ok ? x.a : 0; o[k + 'Sin'] = v > 0 && !p[i] ? v : 0; });
+    return o; });
+}
+const costVsCalc = o => { o.tR = o.adeR + o.preR; o.tP = o.adeP + o.preP; o.dif = o.tP - o.tR; o.pc = o.tP ? o.tR / o.tP * 100 : 0;
+  ['ade', 'pre'].forEach(k => { o[k + 'Rh'] = o[k + 'A'] ? o[k + 'R'] / o[k + 'A'] : 0; o[k + 'Ph'] = o[k + 'A'] ? o[k + 'P'] / o[k + 'A'] : 0; o[k + 'D'] = o[k + 'Ph'] - o[k + 'Rh']; }); return o; };
+const costVsSuma = L => costVsCalc(L.reduce((m, x) => { ['adeR', 'adeP', 'adeA', 'adeSin', 'preR', 'preP', 'preA', 'preSin', 'a'].forEach(k => m[k] = (m[k] || 0) + x[k]); return m; }, {n:L.length}));
+function costVsFilas(){
+  const L = costFiltrar(costVs().filter(x => costE.vs === 'comite' || x.est === costE.vs)).filter(x => x.tR || x.adeR || x.preR || x.adeSin || x.preSin), G = {};
+  const V = L.filter(x => x.adeR || x.preR).map(costVsCalc); if (costE.por !== 'hac') return {L, V};
+  V.forEach(x => (G[x.s.slice(0, 4)] = G[x.s.slice(0, 4)] || []).push(x));
+  return {L, V:Object.entries(G).map(([c, g]) => Object.assign(costVsSuma(g), {s:c, hac:g[0].hac, z:g[0].z, est:'', R:[]}))};
+}
+// Labores de preparación del presupuesto (marcadas APS) que no aparecen ni una vez en las planillas: el real queda incompleto
+const costPrepFalta = () => ['209', '210', '219', '230', '240'].filter(c => COSTOS.mapa[c] && !COSTOS.regs.some(x => x.c === c));
+const costDif = (d, h) => !d ? '—' : `<span class="${d >= 0 ? 'cost-ok' : 'cost-mal'}">${d >= 0 ? '▼' : '▲'} ${h ? money(Math.abs(Math.round(d))) : costM(Math.abs(d))}</span>`;
+function costVistaVs(){
+  const {L, V} = costVsFilas(), T = costVsSuma(L), T0 = costFiltrar(costVs()), n = e => T0.filter(x => x.est === e).length, mal = V.filter(x => x.dif < 0).length, sin = L.filter(x => x.adeSin || x.preSin);
+  const kp = (t, k) => costKpi(t, T[k + 'A'] ? `${money(Math.round(T[k + 'Rh']))}<small>/ha</small>` : '—', T[k + 'A'] ? `Presupuesto <b>${money(Math.round(T[k + 'Ph']))}/ha</b> · ${costDif(T[k + 'D'], 1)}/ha · ${msN(T[k + 'A'], 1)} ha` : 'sin costos', T[k + 'D'] < 0 ? 'cost-kmal' : 'ok');
+  const falta = costPrepFalta(), comp = L.filter(x => ['209', '210', '219'].every(c => x.R.some(y => y.c === c))).length;
+  const hac = costE.por === 'hac', arr = sum(T0.filter(x => costE.vs === 'comite' || x.est === costE.vs), x => x.arr);
+  return `<div class="sim-kpis">
+      ${costKpi(T.dif >= 0 ? 'Por debajo del presupuesto' : 'Por encima del presupuesto', T.tP ? costM(Math.abs(T.dif)) : '—', T.tP ? `Real ${costM(T.tR)} de ${costM(T.tP)} · <b>${msN(T.pc)} %</b>` : 'sin costos', T.dif < 0 ? 'cost-kmal' : 'ok')}
+      ${kp('🚧 Adecuación', 'ade')}
+      ${kp('🌱 Preparación', 'pre')}
+      ${costKpi(hac ? 'Haciendas pasadas' : 'Suertes pasadas', `${mal} de ${V.length}`, 'cuestan más que su presupuesto')}
+    </div>
+    ${costBarra(costChips('vs', [['semb', `✅ Sembradas (${n('semb')})`], ['proc', `🔄 En proceso (${n('proc')})`], ['comite', 'Todas']]) + costChips('por', [['', 'Por suerte'], ['hac', 'Por hacienda']]) + costChips('arroz', [['', 'Solo caña'], ['con', 'Caña + arroz']])
+      + `<label class="fchip"><span>Presupuesto</span><select class="fsel" data-cost-sel="pp">${COST_PPTO ? `<option value="">2026 por hacienda</option>` : ''}<option value="sim" ${costE.pp === 'sim' || !COST_PPTO ? 'selected' : ''}>General del simulador (${money(Math.round(sum(costPptoSim(), x => x)))}/ha)</option></select></label>`)}
+    ${falta.length ? `<div class="cost-aviso">⚠️ <b>Todavía no lo leas como ahorro:</b> ${falta.map(c => `${esc(costNom(c).toLowerCase())} (${c})`).join(' y ')} no ${falta.length > 1 ? 'aparecen' : 'aparece'} en ninguna planilla, y el presupuesto de preparación sí ${falta.length > 1 ? 'las' : 'la'} incluye. Además, solo <b>${comp} de ${L.length}</b> suertes tienen descepada, subsuelo y rastra en las planillas.</div>` : ''}
+    ${costE.vs !== 'semb' ? '<div class="cost-aviso">🔄 Las suertes en proceso todavía no terminan: ir por debajo del presupuesto no quiere decir que haya ahorro.</div>' : ''}
+    ${sin.length ? `<div class="cost-aviso">Sin presupuesto para comparar: ${sin.map(x => esc(x.s)).join(', ')}.</div>` : ''}
+    <div class="sim-tw cost-tw"><table class="sim-t cost-t"><thead><tr>${costTh('s', hac ? 'Código' : 'Suerte')}${costTh('hac', 'Hacienda')}${costTh('a', 'Área', 1)}${costTh('adeRh', 'Adec. real/ha', 1)}${costTh('adePh', 'Ppto/ha', 1)}${costTh('adeD', 'Diferencia', 1)}${costTh('preRh', 'Prep. real/ha', 1)}${costTh('prePh', 'Ppto/ha', 1)}${costTh('preD', 'Diferencia', 1)}${costTh('tR', 'Real total', 1)}${costTh('dif', 'Dif. total', 1)}${costTh('pc', 'Real / ppto', 1)}</tr></thead>
+    <tbody>${costOrdenar(V).map(x => { const k = 'v' + x.s, ab = !hac && costE.ver.has(k), c = g => `<td class="n cost-${g}">${x[g + 'A'] ? money(Math.round(x[g + 'Rh'])) : '—'}</td><td class="n cost-${g}">${x[g + 'A'] ? money(Math.round(x[g + 'Ph'])) : '—'}</td><td class="n cost-${g}">${x[g + 'A'] ? costDif(x[g + 'D'], 1) : '—'}</td>`;
+      return `<tr class="${hac ? '' : 'cost-fila'}" ${hac ? '' : `data-cost-ver="${esc(k)}"`}><td class="b">${hac ? '' : ab ? '▾ ' : '▸ '}${esc(x.s)}</td><td>${esc(x.hac)}${hac ? ` · ${x.n} ste` : x.est === 'proc' ? ' 🔄' : ''}</td><td class="n">${msN(x.a, 2)}</td>${c('ade')}${c('pre')}<td class="n b">${costM(x.tR)}</td><td class="n b">${costDif(x.dif)}</td><td class="n"><span class="cost-pc ${x.pc > 100 ? 'mal' : ''}"><i style="width:${Math.min(100, x.pc)}%"></i></span> ${msN(x.pc)} %</td></tr>${ab ? `<tr><td colspan="12">${costDetalle(x.R, x.a)}</td></tr>` : ''}`; }).join('')}</tbody>
+    <tfoot><tr><td colspan="2">Total · ${L.length} suertes</td><td class="n">${msN(T.a, 1)}</td>${['ade', 'pre'].map(g => `<td class="n">${T[g + 'A'] ? money(Math.round(T[g + 'Rh'])) : '—'}</td><td class="n">${T[g + 'A'] ? money(Math.round(T[g + 'Ph'])) : '—'}</td><td class="n">${costDif(T[g + 'D'], 1)}</td>`).join('')}<td class="n">${costM(T.tR)}</td><td class="n">${costDif(T.dif)}</td><td class="n">${T.tP ? msN(T.pc) + ' %' : '—'}</td></tr></tfoot></table></div>
+    <div class="cost-nota"><span class="cost-ok">▼ verde</span> = por debajo del presupuesto · <span class="cost-mal">▲ rojo</span> = por encima.<br>Adecuación y preparación se comparan <b>solo en las suertes que ya tienen costo de ese grupo</b>; un «—» no cuenta como ahorro. ${costE.arroz === 'con' ? 'Incluye lo cargado al arroz, que el presupuesto no contempla.' : `No incluye ${costM(arr)} cargados al arroz.`} Suma las planillas de ${COSTOS.anios.join(' y ')}. ${costE.pp === 'sim' || !COST_PPTO ? 'Presupuesto: el general del simulador; en adecuación solo trae la nivelación.' : `Presupuesto: ${esc(COST_PPTO.fuente)}.`}</div>`;
+}
 
 // ── Pantallas ──
 const costPintarEstado = () => { const e = q('cost-estado'); if (e) { e.innerHTML = esc(costEstado); e.hidden = !costEstado; } };
@@ -195,7 +250,13 @@ function costSimAps(){
     const k = c.querySelector('.sim-card-k'); if (k) k.insertAdjacentHTML('beforeend', `<div><span>Real planillas</span><b>${t ? costM(t) : '—'}</b></div>`);
     if (c.classList.contains('abierta')) c.insertAdjacentHTML('beforeend', `<div class="cost-sub">💵 <b>Costo real en planillas</b>${t ? ` · ${costM(t)}${a ? ` · ${money(Math.round(t / a))}/ha` : ''}` : ''}</div>${costDetalle(r, a)}`); });
 }
+function costExcelVs(){
+  const {V} = costVsFilas(), r = n => Math.round(n || 0), A = [[costE.por === 'hac' ? 'Código' : 'Suerte', 'Hacienda', 'Área (ha)', ...['Adecuación', 'Preparación'].flatMap(t => [`${t} real $/ha`, `${t} ppto $/ha`, `${t} ppto - real $/ha`]), 'Real total $', 'Ppto total $', 'Ppto - real $', 'Real / ppto %'],
+    ...costOrdenar(V).map(x => [x.s, x.hac, x.a, ...['ade', 'pre'].flatMap(k => x[k + 'A'] ? [r(x[k + 'Rh']), r(x[k + 'Ph']), r(x[k + 'D'])] : ['', '', '']), r(x.tR), r(x.tP), r(x.dif), Math.round(x.pc * 10) / 10])];
+  cargarXLSX().then(X => { const wb = X.utils.book_new(), h = X.utils.aoa_to_sheet(A); h['!cols'] = A[0].map(t => ({wch:Math.max(12, t.length + 2)})); X.utils.book_append_sheet(wb, h, 'REAL VS PPTO'); X.writeFile(wb, `costos-real-vs-presupuesto-${labHoy()}.xlsx`); }).catch(e => toast('⚠ ' + (e.message || e)));
+}
 function costExcel(){
+  if (costE.vista === 'vs') return costExcelVs();
   const lev = costE.vista === 'lev', V = costOrdenar(costFiltrar(lev ? costLevante().L.filter(x => costE.lev === 'todas' || (costE.lev === 'cer') === !!x.o.cierre) : costAPS().filter(x => costE.aps === 'comite' ? x.est !== 'otra' : x.est === costE.aps)));
   const r = n => Math.round(n || 0), A = lev ? [['Suerte', 'Hacienda', 'Zona', 'Área (ha)', 'Fecha cosecha', 'Roturación $', 'Fertilización $', 'Total $', '$/ha'], ...V.map(x => [x.s, x.hac, x.z, x.a, x.f, r(x.rot), r(x.fert), r(x.tot), r(x.ha)])]
     : [['Suerte', 'Hacienda', 'Zona', 'Estado', 'Área (ha)', 'Adecuación $', 'Adecuación $/ha', 'Preparación $', 'Preparación $/ha', 'Total $', 'Total $/ha', 'De eso arroz $'], ...V.map(x => [x.s, x.hac, x.z, COST_EST[x.est].replace(/^[^\wÀ-ÿ]+/, ''), x.a, r(x.ade), r(x.adeHa), r(x.pre), r(x.preHa), r(x.tot), r(x.ha), r(x.arr)])];
@@ -209,11 +270,11 @@ const renderSimuladorAps = renderSimulador;
 renderSimulador = function(){
   const nav = q('cost-nav'), cu = q('cost-cuerpo'), si = q('sim-cuerpo');
   if (!costHay() || typeof labSuertes !== 'function') { nav.innerHTML = ''; cu.innerHTML = ''; si.hidden = false; renderSimuladorAps(); return; }
-  const v = costE.vista, B = [['sim', '🧮', 'Simulador', 'Proyecta cuánto costará cada suerte en proceso, de APS o de Levante'], ['lev', '🚜', 'Costos de Levante', 'Lo que ha costado cada suerte desde su cosecha, y cómo vamos por hectárea'], ['aps', '🌱', 'Costos de APS', 'Lo imputado a cada suerte de APS, en proceso o ya sembrada']];
+  const v = costE.vista, B = [['sim', '🧮', 'Simulador', 'Proyecta cuánto costará cada suerte en proceso, de APS o de Levante'], ['lev', '🚜', 'Costos de Levante', 'Lo que ha costado cada suerte desde su cosecha, y cómo vamos por hectárea'], ['aps', '🌱', 'Costos de APS', 'Lo imputado a cada suerte de APS, en proceso o ya sembrada'], ['vs', '⚖️', 'Real vs presupuesto', 'Cuánto va cada suerte de APS frente al presupuesto 2026 por hectárea']];
   nav.innerHTML = (v ? `<div class="cost-tabs"><button type="button" data-cost-v="">‹ Costos</button>${B.map(([k, i, t]) => `<button type="button" class="${v === k ? 'on' : ''}" data-cost-v="${k}">${i} ${t}</button>`).join('')}</div>`
       : `<div class="sim-tit cost-h">💰 Costos por suerte</div><div class="cost-hub">${B.map(([k, i, t, d]) => `<button type="button" class="cost-card c-${k}" data-cost-v="${k}"><span class="i">${i}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div>`)
     + `<div class="cost-info">${COSTOS ? `Planillas confirmadas hasta el <b>${labF(COSTOS.hasta)}</b> · códigos de ${esc(COSTOS.codigos.archivo.replace(/\.xls\w*$/i, ''))} · 🔒 solo se ven en este PC` : ''}
-      <span class="cost-acc">${v === 'lev' || v === 'aps' ? '<button type="button" class="plegar-todo" data-cost-excel>⬇️ Excel</button>' : ''}<button type="button" class="plegar-todo" data-cost-act title="Leer de nuevo la carpeta LIQUIDACIONES">🔄 Actualizar costos</button></span></div>
+      <span class="cost-acc">${v && v !== 'sim' ? '<button type="button" class="plegar-todo" data-cost-excel>⬇️ Excel</button>' : ''}<button type="button" class="plegar-todo" data-cost-act title="Leer de nuevo la carpeta LIQUIDACIONES">🔄 Actualizar costos</button></span></div>
       <div class="cost-aviso" id="cost-estado" ${costEstado ? '' : 'hidden'}>${esc(costEstado)}</div>
       ${v === 'sim' ? costChips('sim', [['aps', `🌱 APS (${DB.proceso.length})`], ['lev', `🚜 Levante (${labSuertes().filter(o => !o.cierre).length})`]]) : ''}`;
   const aps = v === 'sim' && costE.sim === 'aps'; si.hidden = !aps;
@@ -221,7 +282,7 @@ renderSimulador = function(){
   else if (!v) cu.innerHTML = '';
   else if (!COSTOS) cu.innerHTML = costEstado.startsWith('⚠') ? '' : '<div class="nores">⏳ Leyendo los costos…</div>';
   else { const w = cu.querySelector('.cost-tw'), y = w && cu.dataset.v === v + costE.sim ? w.scrollTop : 0;
-    redibujarConservandoCosto(() => { cu.innerHTML = v === 'lev' ? costVistaLev() : v === 'aps' ? costVistaAps() : costSimLev(); }); cu.dataset.v = v + costE.sim; const n = cu.querySelector('.cost-tw'); if (n) n.scrollTop = y; }
+    redibujarConservandoCosto(() => { cu.innerHTML = v === 'lev' ? costVistaLev() : v === 'aps' ? costVistaAps() : v === 'vs' ? costVistaVs() : costSimLev(); }); cu.dataset.v = v + costE.sim; const n = cu.querySelector('.cost-tw'); if (n) n.scrollTop = y; }
 };
 const redibujarConservandoCosto = fn => { if (document.activeElement && document.activeElement.id === 'cost-txt') redibujarConservando('cost-txt', fn); else fn(); };
 // Al entrar desde otra parte del portal se ven primero los tres botones, y se revisa si el Excel cambió
@@ -232,7 +293,7 @@ if (vistaActual === 'simulador') { renderSimulador(); costCargar(); }
 
 q('simulador').addEventListener('click', e => {
   const b = e.target.closest('[data-cost-v],[data-cost-set],[data-cost-ord],[data-cost-act],[data-cost-excel],[data-cost-prom],[data-cost-ver]'); if (!b) return; const d = b.dataset;
-  if (d.costV !== undefined) { costE.vista = d.costV; costE.orden = 'tot'; costE.asc = false; costE.txt = ''; costE.zona = ''; window.scrollTo(0, 0); }
+  if (d.costV !== undefined) { costE.vista = d.costV; costE.orden = d.costV === 'vs' ? 'dif' : 'tot'; costE.asc = d.costV === 'vs'; costE.txt = ''; costE.zona = ''; window.scrollTo(0, 0); }
   else if (d.costSet) { const [k, v] = d.costSet.split('|'); costE[k] = v; }
   else if (d.costOrd) { if (costE.orden === d.costOrd) costE.asc = !costE.asc; else { costE.orden = d.costOrd; costE.asc = /^(s|hac|z|est)$/.test(d.costOrd); } }
   else if (d.costAct !== undefined) { toast('⏳ Revisando la carpeta de liquidaciones…'); costCargar(true); return; }

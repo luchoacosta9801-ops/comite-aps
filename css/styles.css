@@ -1870,3 +1870,7 @@ button.disp-x{color:#b91c1c}
 @media(max-width:640px){.sim-card-k:has(> :nth-child(4)){grid-template-columns:repeat(2,1fr)}.cost-bar input[type=search]{flex:1 1 100%}.cost-acc{margin-left:0}}
 .cost-gr td{background:#e3eef6!important;font-weight:700;color:var(--text)}
 .cost-t td.cost-ade{background:#fff8ec}.cost-t td.cost-pre{background:#f0f9f3}
+.cost-card.c-vs{border-top-color:#7c3aed}
+.cost-ok{color:#047857;font-weight:700}.cost-mal{color:#b91c1c;font-weight:700}
+.sim-kpi.cost-kmal{border-top-color:#dc2626}.sim-kpi.cost-kmal .v{color:#b91c1c}.sim-kpi .v small{font-size:.6em}
+.cost-pc{display:inline-block;width:54px;height:7px;border-radius:9px;background:#e2e8f0;overflow:hidden;vertical-align:middle}.cost-pc i{display:block;height:100%;background:#10b981}.cost-pc.mal i{background:#dc2626}
