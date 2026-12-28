@@ -169,7 +169,12 @@ function labSuertes(conQuitadas){
   out.filter(b => b.fuente === 'cana' && (/BENGALA\s*$/i.test(b.x.hac) || (ms.length && !porCod[b.x.s]))).forEach(b => { const a = +b.x.area || 0;
     const o = out.find(y => y !== b && porCod[y.x.s] && !/BENGALA\s*$/i.test(y.x.hac) && y.x.s.slice(4) === b.x.s.slice(4) && nHac(y.x.hac) === nHac(b.x.hac)
       && Math.abs((+y.x.area || 0) - a) <= Math.max(0.1, a * 0.03) && Math.abs(labDias(y.x.ultCorte, b.x.ultCorte)) <= 20);
-    if (!o) return; fuera.add(b); o.bengala = b.x.s; o.kb = [`${b.x.s}|${b.fk || b.x.ultCorte}`, `${b.x.s}|${b.x.ultCorte}`];
+    // Si todavía no está en el control, pasa al código que tiene en el maestro (misma hacienda, número y área) y sigue siendo una sola
+    if (!o) { const M = [...new Map(ms.filter(m => m.s !== b.x.s && m.s.slice(4) === b.x.s.slice(4) && nHac(m.hac) === nHac(b.x.hac) && Math.abs((+m.area || 0) - a) <= Math.max(0.1, a * 0.03)).map(m => [m.s, m])).values()];
+      if (M.length !== 1) return; const m = porCod[M[0].s] || M[0], v = b.x.s;
+      b.bengala = v; b.kb = [`${v}|${b.fk || b.x.ultCorte}`, `${v}|${b.x.ultCorte}`];
+      Object.assign(b.x, {s:m.s, hac:m.hac, zona:m.zona ?? b.x.zona, area:m.area ?? b.x.area, variedad:m.variedad || b.x.variedad, nCorte:m.nCorte ?? b.x.nCorte, zonaAgro:m.zonaAgro || b.x.zonaAgro}); return; }
+    fuera.add(b); o.bengala = b.x.s; o.kb = [`${b.x.s}|${b.fk || b.x.ultCorte}`, `${b.x.s}|${b.x.ultCorte}`];
     if (!o.cana) { o.cana = b.cana; if (o.x.ultCorte !== b.x.ultCorte) { o.fk = o.fk || o.x.ultCorte; o.x.ultCorte = b.x.ultCorte; } } });
   // Clave de los registros: suerte|fecha con que entró al control (fk si la fecha se actualizó con la caña ingresada);
   // si la suerte venía de la caña ingresada (clave suerte|inicio de cosecha) y ya tiene registros, se siguen usando
@@ -331,7 +336,7 @@ function labFiltradas(T){
   // roturación que cumpla a la vez el estado y el implemento (ej. «Pendientes» + «Subesca» = lo que falta por subesca)
   const im = labE.impl && (!Lb || LAB_ROT.includes(Lb.k)) ? labE.impl : '';
   return T.filter(o => (cer ? !!o.cierre : !o.cierre) && labSelPasa(o) && labDespPasa(o) && labEdadPasa(o) && labCosPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && (!labE.fuente || o.fuente === labE.fuente)
-    && (!t || norm(`${o.x.s} ${o.x.hac} ${o.x.variedad || ''} ${o.x.zonaAgro || ''}`).includes(t))
+    && (!t || norm(`${o.x.s} ${o.x.hac} ${o.x.variedad || ''} ${o.x.zonaAgro || ''} ${o.bengala || ''}`).includes(t))
     && (() => {
       if (im) { const ok = L => labImplCumple(o, L, im) && (!est || cer || labCumple(labEstado(o, L).e, est, o));
         return Lb ? ok(Lb) : LAB_LABORES.filter(L => LAB_ROT.includes(L.k)).some(ok); }
@@ -417,7 +422,7 @@ function labRenderTabla(cont){
     return `<td class="lab-acc-fila">${cz}${qt}<button type="button" class="plegar-todo lab-fbtn" data-lab-ficha="${esc(o.key)}" title="Ficha de labores: roturación y fertilización (con quién, implemento, producto)">📝</button>${ed ? `<button type="button" class="lab-env${yaEn ? ' ya' : ''}" data-lab-env="${esc(o.key)}" title="${yaEn ? `Ya está en la programación de la semana del ${labF(semPg)} (tócalo para enviar otra labor)` : `Enviar a la programación de la semana del ${labF(semPg)}`}">${yaEn ? '✓ Enviada' : '📤 Enviar'}</button>` : ''}</td>`; };
   const despCel = o => { const si = labDespajada(o), f = (o.reg.desp || {}).f;
     return `<td class="lab-despc">${ed && !o.quitada ? `<button type="button" class="lab-desp ${si ? 'on' : ''}" data-lab-desp="${esc(o.key)}" title="${si ? `Despajada${f ? ' (marcada el ' + labF(f) + ')' : ''} · tocar para quitar` : 'Sin despajar · tocar para marcar despajada'}">${si ? '🍂 Despajada' : 'Sin despajar'}</button>` : si ? `<span class="lab-desp on" title="Despajada${f ? ' · ' + labF(f) : ''}">🍂 Despajada</span>` : '<span class="lab-desp">Sin despajar</span>'}</td>`; };
-  const datos = o => `<td class="b lab-cod"><a href="#" data-lab-ficha="${esc(o.key)}" title="Abrir la ficha de labores">${esc(o.x.s)}</a>${o.cana ? ` <small class="lab-fu lab-fu-cana" title="${esc(labCanaTit(o.cana))}">${o.enCosecha || o.cana.est === 'I' ? '🌾 en cosecha' : '🌾 cosechada'}</small>` : ''}${o.fuente === 'maestro' ? ' <small class="lab-fu" title="Cosechada según el maestro; aún no está en el Excel de labores pendientes">maestro</small>' : o.fuente === 'manual' ? ' <small class="lab-fu lab-fu-man" title="Agregada a mano o desde otro Excel; aún no está en el Excel de labores pendientes">agregada</small>' : ''}${o.cierre ? ` <small class="lab-fu lab-fu-cer" title="${esc(o.cierre.t)} · no suma en el área en proceso">🔒 cerrada</small>` : ''}</td>
+  const datos = o => `<td class="b lab-cod"><a href="#" data-lab-ficha="${esc(o.key)}" title="Abrir la ficha de labores${o.bengala ? ` · en el Excel de caña sale como ${esc(o.bengala)}` : ''}">${esc(o.x.s)}</a>${o.cana ? ` <small class="lab-fu lab-fu-cana" title="${esc(labCanaTit(o.cana))}">${o.enCosecha || o.cana.est === 'I' ? '🌾 en cosecha' : '🌾 cosechada'}</small>` : ''}${o.fuente === 'maestro' ? ' <small class="lab-fu" title="Cosechada según el maestro; aún no está en el Excel de labores pendientes">maestro</small>' : o.fuente === 'manual' ? ' <small class="lab-fu lab-fu-man" title="Agregada a mano o desde otro Excel; aún no está en el Excel de labores pendientes">agregada</small>' : ''}${o.cierre ? ` <small class="lab-fu lab-fu-cer" title="${esc(o.cierre.t)} · no suma en el área en proceso">🔒 cerrada</small>` : ''}</td>
     <td>${esc(msHacN(o.x.hac)) || '<span class="meta">—</span>'}</td><td>${esc(o.x.zona ?? '')}</td><td>${esc(o.x.zonaAgro || '')}</td><td class="n">${msN(o.x.area, 2)}${o.x.par ? `<small class="lab-t" title="Parcial (ha) según el Excel">parcial ${msN(o.x.par, 2)}</small>` : ''}</td>
     <td>${esc(o.x.variedad || '—')}</td><td class="n">${o.x.nCorte != null ? msN(o.x.nCorte) : esc(o.x.tipo || '')}</td><td>${labF(o.x.ultCorte)}${o.x.desdeSiembra ? '<small class="lab-t">siembra</small>' : ''}</td><td class="n">${o.dd}</td>${despCel(o)}`;
   const mL = labProm(ord.map(o => ({d:o.dd, c:labCorteRef(o)})));
@@ -1436,7 +1441,7 @@ const labColorContr = n => n === 'Sin anotar' ? LAB_SIN : LAB_CONTR.includes(n) 
 function labIndDatos(){
   const t = norm(labE.txt);
   const A = labSuertes().filter(o => (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac)
-    && (!t || norm(`${o.x.s} ${o.x.hac} ${o.x.variedad || ''} ${o.x.zonaAgro || ''}`).includes(t)));
+    && (!t || norm(`${o.x.s} ${o.x.hac} ${o.x.variedad || ''} ${o.x.zonaAgro || ''} ${o.bengala || ''}`).includes(t)));
   const suma = (m, k, v) => { m[k] = (m[k] || 0) + v; };
   const impl = {}, prod = {}, hac = {};
   const por = LAB_LABORES.map(Lb => { const d = {Lb, hecha:0, pend:0, sin:0, nH:0, nP:0, nS:0, contr:{}};
