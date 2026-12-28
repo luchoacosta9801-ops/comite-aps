@@ -510,8 +510,10 @@ function resumenCambios(){
     ${fila('Lotes',a.lotes,b.lotes)}${fila('Sembradas (ha)',f2(a.semb),f2(b.semb))}
     ${fila('Suertes en proceso',a.proc,b.proc)}${fila('Suertes en ruta',a.ruta,b.ruta)}</tbody></table>`;
 }
-function renderPublicar(){
+function renderPublicar(porPC){
   if(typeof accLinea==='function'&&accLinea())return renderPublicarLinea(accLinea());
+  // Link público con el editor activo pero sin sesión (vencida o cerrada): se entra aquí mismo y se publica en línea
+  if(!ES_LOCAL&&PUBLICADOR_URL&&porPC!==true&&typeof renderPublicarEntrar==='function'&&!accSesion())return renderPublicarEntrar();
   const pend=hayCambiosSinPublicar();
   setHeader('🚀','Publicar para todos','Sube tus cambios a la página de GitHub Pages que ven todos');
   if(!SERVIDOR){

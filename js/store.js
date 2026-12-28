@@ -159,6 +159,7 @@ function save(){
     if (BASE_MEM && localStorage.getItem(BASE_ID_KEY) !== BASE_ID) escribirBase(); }   // la copia y su punto de partida, siempre de la misma pestaña
   catch (e) { toast('⚠ No se pudo guardar en este navegador'); }
   updateSaveDot();
+  if (typeof accAutoProgramar === 'function') accAutoProgramar();   // usuarios que publican solos (acceso.js)
 }
 
 // ── Publicación (solo desde este PC con servidor.ps1) ──
@@ -231,6 +232,29 @@ ${d.fechasAps && Object.keys(d.fechasAps).length ? `  // Fecha realizada de cada
 // Con el publicador en línea otros usuarios publican sin pasar por este PC: antes de publicar desde aquí se trae lo
 // publicado ahora (GET /datos) y se mezcla de 3 vías (accMezclar, acceso.js): base = lo que se cargó (SEED), mío = DB,
 // srv = lo publicado. Así no se pisan los cambios de Wilmer u otros. Sin publicador o sin internet se publica DB tal cual.
+// Una sola vez por navegador (28 dic 2026): lo que loadDB apartó en «:rescate» se compara con las versiones 380-395
+// (js/rescate-1228.json); la más parecida es de donde partió, y lo que cambia frente a ella son ediciones sin publicar: se recuperan
+async function recuperarRescate(){
+  const K = STORE_KEY + ':rescate'; let R; try { R = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { return 0; }
+  if (!R || !R.labores || !R.labores.reg || !DB.labores || !MODO_EDICION && !PANELES_EDICION.includes('lab')) return 0;
+  const J = JSON.stringify, D = await fetch('js/rescate-1228.json').then(r => { if (!r.ok) throw new Error('sin archivo'); return r.json(); });
+  const hojas = (x, p, o) => { if (x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length) Object.keys(x).forEach(k => hojas(x[k], p + '\u0001' + k, o)); else if (Array.isArray(x)) x.forEach((v, i) => { o[p + '\u0001' + ((v && (v.id || (v.s && v.f && v.s + v.f))) || i)] = J(v); }); else o[p] = J(x); return o; };
+  const sin = l => { const c = clone(l); delete c.cana; return c; }, mio = sin(R.labores), hm = hojas(mio, '', {});
+  let mejor = null;
+  D.versiones.forEach(v => { const b = clone(D.base);
+    v.reg.forEach(([k, x]) => { if (x === null) delete b.reg[k]; else b.reg[k] = x; }); Object.assign(b, v.otros);
+    const hb = hojas(b, '', {}), n = [...new Set([...Object.keys(hb), ...Object.keys(hm)])].filter(k => hb[k] !== hm[k]).length;
+    if (!mejor || n < mejor.n) mejor = {n, b, v:v.v}; });
+  let n = 0;
+  if (mejor && mejor.n) { const act = sin(DB.labores), fin = accMezclar(mejor.b, mio, act), ha = hojas(act, '', {}), hf = hojas(fin, '', {});
+    n = [...new Set([...Object.keys(ha), ...Object.keys(hf)])].filter(k => ha[k] !== hf[k]).length;
+    if (n) { if (DB.labores.cana) fin.cana = DB.labores.cana; DB.labores = fin; save(); renderVista(); renderEstadoEdicion();
+      toast(`♻️ Recuperé ${n} datos tuyos de Control de labores que no se habían publicado · revísalos y toca 🚀 Publicar`, 12000); } }
+  try { localStorage.setItem(K + '-hecho', localStorage.getItem(K)); localStorage.removeItem(K); } catch (e) { try { localStorage.removeItem(K); } catch (e2) {} }
+  return n;
+}
+setTimeout(() => { if (typeof renderVista === 'function') recuperarRescate().catch(e => console.warn('Rescate', e)); }, 2500);
+
 // Seguro: si lo que se va a publicar deja sin marcar labores que en lo publicado están hechas, pregunta antes
 function labDesmarcadas(pub, d){
   const h = L => { const r = new Set(); Object.entries((L && L.reg) || {}).forEach(([k, x]) => ['rotur', 'rotur2', 'fert'].forEach(l => { if (x[l] && x[l].tiene === 'si') r.add(k.split('|')[0] + '|' + l); })); return r; };

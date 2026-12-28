@@ -1,7 +1,7 @@
 // Datos publicados del Comité APS. Archivo generado por la app ("Publicar para todos");
 // cambiar meta.corte hace que los navegadores descarten lo guardado y tomen estos datos.
 const SEED = {
-  meta: {"fecha":"3 Nov 2026","semana":"Semana 45","corte":"2026-12-28T14:44:45.000Z","pptoTotal":620.24},
+  meta: {"fecha":"3 Nov 2026","semana":"Semana 45","corte":"2026-12-28T14:50:43.000Z","pptoTotal":620.24},
   lotes: [
     {"s":"3110-050","h":"NORMANDIA","z":2,"a":8.33,"c":"CAÑA","d":278,"e":"SEMBRADA","p":"SI","v":"CC 01-1940"},
     {"s":"3501-050","h":"RIOPAILA","z":1,"a":8.62,"c":"CAÑA","d":314,"e":"SEMBRADA","p":"SI","v":"CC 01-1940"},
@@ -1631,7 +1631,7 @@ const SEED = {
       {"u":"1113674316","nombre":"Johan Peña","rol":"panel","sal":"959cc11608dee02ccd9322b1","h":"cc78e97030450c5719679e25abceda663094b21b049792a7393c4bf3b9154682","creado":"2026-10-30","paneles":["freat"]},
       {"u":"1116441981","nombre":"Alejandra Bran","rol":"ver","sal":"fb88781a2bcb0e5a12779047","h":"eb7ba7fceb4ee4ab9e56f97563a11f68174be75e1bbdbcbbcaad2dad15100514","creado":"2026-10-30"},
       {"u":"1144090508","nombre":"Ana Mosquera","rol":"ver","sal":"e3d4c88e5536d9fde9cf2e61","h":"842a5e0b45f774dccc4f40a53af1dde66395e7b9d3a1b4d33bbbfea727549dcf","creado":"2026-10-30"},
-      {"u":"1116440178","nombre":"Wilmer Cutiva","rol":"editor","sal":"b0e4e6aff8966ebff67cefcc","h":"d19886fe9e6b5ea10798d5715599aab24a1cf9c9e9f647953b650700ba34bb98","creado":"2026-11-18"},
+      {"u":"1116440178","nombre":"Wilmer Cutiva","rol":"editor","auto":true,"sal":"b0e4e6aff8966ebff67cefcc","h":"d19886fe9e6b5ea10798d5715599aab24a1cf9c9e9f647953b650700ba34bb98","creado":"2026-11-18"},
       {"u":"1006466246","nombre":"Victor Moreno","rol":"panel","sal":"67fa9e6b88bcd9ad5d0bba55","h":"84f095a6fb6f8a6c9326baebb2793477da3cfbfd08139a0befb887222298de26","creado":"2026-11-20","paneles":["freat"]},
       {"u":"1013103154","nombre":"Ariadna","rol":"editor","sal":"18efba2225fe6af7d652ced5","h":"85aaf0c02275fc41b2db9bfa3fda5111e553f13017ad963f727d8d5472c74413","creado":"2026-11-23"},
       {"u":"1109661604","nombre":"Ana llanos","rol":"panel","sal":"70c7058324f8a97897fe0c0c","h":"d4563c83bba09b876fa9ab63452f8fc512fe979c342598711191d5b934e9a9d0","creado":"2026-12-22","paneles":["lab"],"solo":["aps","lab","maes"]}

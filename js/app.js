@@ -644,9 +644,12 @@ if(!accAbierto())q('acc-btn').click();
 // Si se publicó una versión más nueva (version.json), recarga la página sola.
 // Revisa cada 5 min y al volver a la pestaña; si hay una ventana de edición abierta, espera.
 const APP_VERSION=document.querySelector('meta[name="app-version"]')?.content;
-let recargaPendiente=null;
+let recargaPendiente=null,recargaEsperas=0;
 function recargarSiSePuede(nueva){
   if(q('modal-overlay').style.display==='flex'){recargaPendiente=nueva;return;}
+  // Alguien está escribiendo en una casilla: se espera (máximo 5 min) para no borrarle lo que lleva
+  const f=document.activeElement;
+  if(MODO_EDICION&&!document.hidden&&f&&f.matches('textarea,input:not([type=checkbox]):not([type=radio])')&&recargaEsperas<15){recargaEsperas++;setTimeout(()=>recargarSiSePuede(nueva),20000);return;}
   // Un solo intento por versión, para no entrar en bucle si algo sirve la página vieja
   try{if(sessionStorage.getItem('comite-aps:recarga')===nueva)return;sessionStorage.setItem('comite-aps:recarga',nueva);}catch(e){}
   toast('Actualizando a la última versión…');

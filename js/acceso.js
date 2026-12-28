@@ -2,7 +2,7 @@
 // cifrada (SHA-256 con sal propia por usuario); nunca se guarda la contraseña. Perfiles: 'ver' y 'editor'
 // (editor activa el modo editor en ese navegador, como el enlace ?editor=). Es una puerta, no una bóveda: los datos
 // siguen en el repositorio público de GitHub. En este PC (localhost) y con el editor activado no se pide clave.
-// DB.usuarios = {lista:[{u, nombre, rol, sal, h, creado, paneles?, hasta?}]} · hasta = 'AAAA-MM-DD': el acceso vence a la
+// DB.usuarios = {lista:[{u, nombre, rol, sal, h, creado, paneles?, hasta?, auto?}]} · auto = true: sus cambios se publican solos (accAuto…) · hasta = 'AAAA-MM-DD': el acceso vence a la
 // medianoche de ese día y quien lo tenga abierto queda por fuera (accVence/accVigente están en store.js)
 // SESION_KEY está en store.js
 const SESION_DIAS = 30;
@@ -132,23 +132,84 @@ function accClaveCambiar(){ const f = q('pub-clave-fila'), c = q('pub-clave'); i
 // (puede traer cambios de otro usuario). En objetos se mezcla clave por clave: gana lo que cambió este usuario y se
 // conserva lo que cambiaron otros (p. ej. labores de suertes distintas). En listas, si las cambió este usuario, gana la suya.
 // accMezclar está en store.js (también se usa al cargar)
-async function accPublicarLinea(s, clave, mensaje, intento = 0){
+async function accPublicarLinea(s, clave, mensaje, intento = 0, auto = false){
   const ks = accPendientes(s); if (!ks.length) throw new Error('No tienes cambios por publicar');
   const jr = r => r.json().catch(() => ({ ok:false, error:'Respuesta no válida del publicador' }));
   const r0 = await fetch(PUBLICADOR_URL + '/datos', { cache:'no-store' }).then(jr);
   if (!r0.ok) throw new Error(r0.error || 'No se pudo leer lo publicado');
   const srv = new Function(r0.contenido + '\n;return SEED;')();
-  const modulos = {}; ks.forEach(k => { const v = accMezclar(SEED[k], DB[k], srv[k]); modulos[k] = v === undefined ? null : v; });
+  const modulos = {}, enviado = {}; ks.forEach(k => { enviado[k] = DB[k] === undefined ? undefined : clone(DB[k]); const v = accMezclar(SEED[k], enviado[k], srv[k]); modulos[k] = v === undefined ? null : v; });
+  if (auto && modulos.labores && labDesmarcadas(srv.labores, modulos.labores).length) throw Object.assign(new Error('Hay labores desmarcadas'), {desmarca:true});
   if (modulos.labores) confirmarDesmarcadas(srv.labores, modulos.labores);
   const r = await fetch(PUBLICADOR_URL + '/publicar', { method:'POST', headers:{ 'Content-Type':'application/json' },
     body: JSON.stringify({ u:s.u, clave, mensaje, sha:r0.sha, modulos }) });
   const j = await jr(r);
-  if (r.status === 409 && j.conflicto && intento < 3) return accPublicarLinea(s, clave, mensaje, intento + 1);
+  if (r.status === 409 && j.conflicto && intento < 3) return accPublicarLinea(s, clave, mensaje, intento + 1, auto);
   if (!j.ok) { const e = new Error(j.error || 'No se pudo publicar'); e.codigo = r.status; throw e; }
-  ks.forEach(k => { if (modulos[k] === null) { delete DB[k]; delete SEED[k]; } else { DB[k] = modulos[k]; SEED[k] = clone(modulos[k]); } });   // queda igual a lo publicado (sin «●» mientras Pages se actualiza)
-  save(); guardarBase(DB);   // ya está publicado: si no se anota, en la siguiente versión lo creería pendiente y pisaría lo de otros
+  // Queda igual a lo publicado (sin «●» mientras Pages se actualiza), más lo que se haya editado mientras subía (sigue pendiente)
+  ks.forEach(k => { const pub = modulos[k] === null ? undefined : modulos[k], v = accMezclar(enviado[k], DB[k], pub);
+    if (pub === undefined) delete SEED[k]; else SEED[k] = clone(pub);
+    if (v === undefined) delete DB[k]; else DB[k] = clone(v); });
+  save(); guardarBase(SEED);   // ya está publicado: si no se anota, en la siguiente versión lo creería pendiente y pisaría lo de otros
   return j;
 }
+// Sesión vencida en un equipo con el editor activo: antes buscaba servidor.ps1 en ese equipo y no dejaba publicar (28 dic 2026)
+function renderPublicarEntrar(){
+  setHeader('🚀', 'Publicar para todos', 'Entra con tu usuario para publicar desde este equipo');
+  modalBody.innerHTML = `<div class="note" style="margin-top:0">🔑 <b>Tu sesión se venció en este equipo.</b> Escribe tu usuario y contraseña (los mismos de siempre) y sigues publicando. <b>Tus cambios no se pierden.</b></div>
+    <form id="pub-ent" autocomplete="on" style="margin-top:12px"><div class="mrow"><div><label class="mlabel" for="pub-u">Usuario</label><input class="minput" id="pub-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc((accSesCruda() || {}).u || '')}"></div></div>
+    <div class="mrow"><div><label class="mlabel" for="pub-c">Contraseña</label><input class="minput" id="pub-c" name="password" type="password" autocomplete="current-password"></div></div><button type="submit" hidden></button></form>
+    <div id="pub-res"></div>
+    <div style="margin-top:10px"><small>¿Es el PC del administrador? <a href="#" onclick="renderPublicar(true);return false">Publicar con el servidor de este PC</a></small></div>`;
+  modalFooter.innerHTML = '<button class="mbtn" onclick="closeModal()">Cerrar</button><button class="mbtn mbtn-primary" id="pub-ent-btn" type="submit" form="pub-ent">Entrar y publicar</button>';
+  q('pub-ent').onsubmit = async e => { e.preventDefault();
+    const u = q('pub-u').value.trim().toLowerCase(), c = q('pub-c').value, btn = q('pub-ent-btn'), mal = t => { q('pub-res').innerHTML = `<div class="err">${t}</div>`; btn.disabled = false; btn.textContent = 'Entrar y publicar'; };
+    if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Entrando…';
+    const x = accPublicados().find(y => y.u === u);
+    if (!x || await accHash(x.sal, u, c) !== x.h) return mal('Usuario o contraseña incorrectos');
+    if (!accVigente(x)) return mal('Este usuario ya no está habilitado. Pídele acceso al administrador.');
+    if (x.rol !== 'editor' && x.rol !== 'panel') return mal('Este usuario solo puede ver: no tiene permiso para publicar.');
+    const reg = await accSesEntrar(u, c);
+    try { localStorage.setItem(SESION_KEY, JSON.stringify(Object.assign({u, h:x.h, exp:Date.now() + SESION_DIAS * 864e5}, reg ? {id:reg} : {sinReg:Date.now()}))); } catch (e2) {}
+    accClaveMem = c; accClaveRecordar(u, c);
+    const s = accLinea(); if (!s) return mal('No se pudo guardar la sesión en este navegador (¿modo incógnito?).');
+    renderPublicarLinea(s);
+  };
+  setTimeout(() => { const a = q('pub-u'); if (a) (a.value ? q('pub-c') : a).focus(); }, 50);
+}
+// ── Publicación automática (usuario con auto:true, casilla «Publica solo» en 🔐 Usuarios) ──
+// Tras AUTO_QUIETO sin cambios sube lo pendiente, con AUTO_MIN entre una y otra (GitHub Pages admite unas 10 por hora);
+// al salir de la página o bloquear el celular lo intenta de una vez. Lo que falle queda guardado y se reintenta.
+const AUTO_QUIETO = 60000, AUTO_MIN = 6 * 60000;
+const accA = {t:null, sube:false, ult:0, fallos:0, pausa:false, aviso:false};
+function accAutoProgramar(ms = AUTO_QUIETO){
+  const s = accLinea(); if (!s || !s.auto || accA.sube || accA.pausa) return;
+  clearTimeout(accA.t); accA.t = setTimeout(accAutoPublicar, Math.max(ms, accA.ult + AUTO_MIN - Date.now()));
+}
+async function accAutoPublicar(saliendo){
+  const s = accLinea(); if (!s || !s.auto || accA.sube || accA.pausa || !accPendientes(s).length) return false;
+  if (saliendo === true ? Date.now() - accA.ult < 60000 : q('modal-overlay').style.display === 'flex') { accAutoProgramar(30000); return false; }
+  if (!accClaveMem) { if (!accA.aviso) { accA.aviso = true; toast('🔑 Toca 🚀 Publicar y escribe tu contraseña una vez: después se publica solo', 12000); } return false; }
+  accA.sube = true; clearTimeout(accA.t); let sigue = 0;
+  try {
+    await accPublicarLinea(s, accClaveMem, `Cambios de ${(s.nombre || s.u).split(' ')[0]} (automático)`, 0, true);
+    accA.ult = Date.now(); accA.fallos = 0; accSesRenovar(s); toast('✓ Tus cambios se publicaron solos para todos', 4000);
+    if (accPendientes(s).length) sigue = AUTO_QUIETO;
+  } catch (e) {
+    if (e.desmarca) { accA.pausa = true; toast('⚠ Desmarcaste labores que ya estaban hechas: por seguridad toca 🚀 Publicar para confirmarlo', 15000); }
+    else if (e.codigo === 401) { accClaveMem = ''; accClaveRecordar(s.u, ''); toast('🔑 Tu contraseña cambió: toca 🚀 Publicar y escríbela de nuevo', 15000); }
+    else { sigue = Math.min(10, ++accA.fallos * 2) * 60000; if (accA.fallos === 2) toast('⚠ Aún no se han podido publicar tus cambios (¿sin internet?). Siguen guardados y se reintenta solo', 9000); }
+  } finally { accA.sube = false; }
+  if (sigue) accAutoProgramar(sigue);
+  renderEstadoEdicion(); return !sigue;
+}
+// Quien publica no se queda sin sesión: se renueva
+function accSesRenovar(s){ try { const g = accSesCruda(); if (g && g.u === s.u) { g.exp = Date.now() + SESION_DIAS * 864e5; localStorage.setItem(SESION_KEY, JSON.stringify(g)); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.hidden) accAutoPublicar(true); else accAutoProgramar(15000); });
+window.addEventListener('online', () => accAutoProgramar(5000));
+setTimeout(() => { accAutoProgramar(15000);
+  // Sesión vencida con cambios sin publicar: se pide entrar de una vez, sin esperar a que toque el botón
+  if (!ES_LOCAL && PUBLICADOR_URL && editorActivado() && !accSesion() && accSesCruda() && hayCambiosSinPublicar()) openModal('publicar'); }, 6000);
 const accNomModulo = k => (ACC_PANELES.find(p => p.m.includes(k)) || { t:k }).t;
 function renderPublicarLinea(s){
   const ks = accPendientes(s), volver = '<button class="mbtn" onclick="closeModal()">Cerrar</button>';
@@ -175,6 +236,7 @@ function confirmarPublicarLinea(){
   res.innerHTML = '<div class="note">Subiendo tus cambios… (unos segundos)</div>';
   accPublicarLinea(s, clave, q('pub-msg').value.trim() || 'Actualizar datos').then(j => {
     accClaveMem = clave; accClaveRecordar(s.u, clave);
+    accSesRenovar(s); accA.pausa = false; accA.ult = Date.now();
     res.innerHTML = `<div class="note" style="border-color:rgba(0,135,90,.3);background:rgba(0,135,90,.06)">✓ Publicado (versión ${esc(String(j.version))}). En 1–2 minutos todos lo ven; las pestañas abiertas se actualizan solas.</div>`;
     btn.textContent = '✓ Publicado'; toast('✓ Publicado para todos');
     if (typeof renderEstadoEdicion === 'function') renderEstadoEdicion();
@@ -342,7 +404,7 @@ const accVerHTML = (x, attr) => `<div class="acc-paneles">${ACC_VER.map(p => `<l
 function renderUsuarios(){
   const cont = q('usuarios');
   if (!EDITOR_TOTAL) { cont.innerHTML = '<div class="nores">Solo el administrador puede ver esta sección.</div>'; return; }
-  const L = accLista(), pub = accPublicados(), clave = x => [x.u, x.h, x.rol, (x.paneles || []).join(), x.hasta || '', (x.solo || []).join()].join('|'), pubK = new Set(pub.map(clave));
+  const L = accLista(), pub = accPublicados(), clave = x => [x.u, x.h, x.rol, (x.paneles || []).join(), x.hasta || '', (x.solo || []).join(), x.auto ? 'a' : ''].join('|'), pubK = new Set(pub.map(clave));
   const nr = (q('an-r') || {}).value || 'ver';
   cont.innerHTML = `
     <div class="mod-top"><div><div class="sim-tit">🔐 Usuarios y accesos</div>
@@ -367,7 +429,7 @@ function renderUsuarios(){
       <div class="disp-barra" id="disp-barra">${dispBarraHTML()}</div>
       <div class="sim-tw"><table class="sim-t"><thead><tr><th>Usuario</th><th>Nombre</th><th>Perfil</th><th>Puede ver</th><th title="El acceso deja de servir a la medianoche de ese día; vacío = no vence">Válido hasta</th><th>Estado</th><th></th></tr></thead>
       <tbody>${L.map(x => `<tr><td class="b" style="font-family:var(--mono)">${esc(x.u)}</td><td>${esc(x.nombre)}</td>
-        <td><select data-acc-rol="${esc(x.u)}">${accRolOpts(x.rol)}</select>${x.rol === 'panel' ? accPanelesHTML(x, `data-acc-pan="${esc(x.u)}"`) : ''}</td>
+        <td><select data-acc-rol="${esc(x.u)}">${accRolOpts(x.rol)}</select>${x.rol === 'panel' ? accPanelesHTML(x, `data-acc-pan="${esc(x.u)}"`) : ''}${x.rol === 'ver' ? '' : `<br><label style="white-space:nowrap;font-size:12px" title="Lo que edite desde su celular o PC se publica solo, sin tocar 🚀 Publicar"><input type="checkbox" data-acc-auto="${esc(x.u)}" ${x.auto ? 'checked' : ''}> 🚀 Publica solo</label>`}</td>
         <td><details class="acc-ver"><summary>${esc(accVerTxt(x))}</summary>${accVerHTML(x, `data-acc-ver="${esc(x.u)}"`)}</details></td>
         <td><input type="date" data-acc-hasta="${esc(x.u)}" value="${esc(x.hasta || '')}">${x.hasta && !accVigente(x) ? '<br><b style="color:#b91c1c">⛔ vencido</b>' : ''}</td>
         <td>${pubK.has(clave(x)) ? '<span class="meta">publicado</span>' : (accLinea() ? '<b style="color:#b45309" title="Los usuarios se publican solo desde el PC del administrador (localhost:8080)">sin publicar · solo desde el PC</b>' : '<b style="color:#b45309">sin publicar</b>')}</td>
@@ -405,7 +467,9 @@ q('usuarios').addEventListener('change', e => {
   if (t.id === 'an-r') { q('an-pan').hidden = t.value !== 'panel'; return; }
   if (t.id === 'acc-recibir') { if (t.files[0]) accRecibir(t.files[0]); t.value = ''; return; }
   const s = t.closest('[data-acc-rol]');
-  if (s) { accGuardar(L => { const x = L.find(y => y.u === s.dataset.accRol); x.rol = s.value; if (x.rol === 'panel') x.paneles = x.paneles || []; else delete x.paneles; }); return; }
+  if (s) { accGuardar(L => { const x = L.find(y => y.u === s.dataset.accRol); x.rol = s.value; if (x.rol === 'panel') x.paneles = x.paneles || []; else delete x.paneles; if (x.rol === 'ver') delete x.auto; }); return; }
+  const au = t.closest('[data-acc-auto]');
+  if (au) { accGuardar(L => { const x = L.find(y => y.u === au.dataset.accAuto); if (au.checked) x.auto = true; else delete x.auto; }); return; }
   const hh = t.closest('[data-acc-hasta]');
   if (hh) { accGuardar(L => { const x = L.find(y => y.u === hh.dataset.accHasta); if (hh.value) x.hasta = hh.value; else delete x.hasta; }); return; }
   const vv = t.closest('[data-acc-ver]');
