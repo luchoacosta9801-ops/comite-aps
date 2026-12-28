@@ -457,7 +457,7 @@ function labRenderTabla(cont){
   const estBtns = `<div class="lab-pills">${[['', 'Todas'], ['hecha', 'Realizadas'], ['pend', 'Pendientes'], ['tarde', `Tardías +${LAB_TARDE} d`], ['sindato', 'Sin dato'], ['cerrada', '🔒 Cerradas'], ['quitada', '🚫 Quitadas']].filter(([v]) => (v !== 'sindato' && v !== 'cerrada' && v !== 'quitada') || nEst(v) || labE.estado === v).map(([v, t]) =>
     `<button type="button" class="${labE.estado === v ? 'on' : ''} est-${v || 'todas'}" data-lab-est="${v}">${t} <b>${nEst(v)}</b></button>`).join('')}</div>`;
   // Indicador rápido (a la derecha de los filtros): con una labor elegida, dona de avance + hectáreas pendientes y
-  // realizadas; con «Todas» queda el espacio en blanco (mismo tamaño, para que nada se mueva al cambiar de labor). Usa zona, hacienda y origen (incluye las cerradas en lo realizado)
+  // realizadas; con «Todas», el área filtrada en grande y lo pendiente por labor (mismo tamaño, para que nada se mueva al cambiar de labor). Usa zona, hacienda y origen (incluye las cerradas en lo realizado)
   const flashDe = Lb => { const E = baseT.map(o => labEstado(o, Lb).e), de = f => baseT.filter((o, i) => f(E[i]));
     const H = de(e => e === 'hecha'), Pn = de(labPorHacer), S = de(e => e === 'sindato');
     const hr = sum(H, o => labHaReal(o, o.reg[Lb.k])), hp = sum(Pn, o => labHa(o, Lb)), hs = sum(S, o => +o.x.area || 0), tot = hr + hp + hs;
@@ -481,7 +481,15 @@ function labRenderTabla(cont){
           <button type="button" class="lx-n lx-pe" data-lab-est="pend" title="Ver las suertes pendientes"><span>Pendiente</span><b>${msN(hp, 1)} ha</b><small>${n('Pn')} pasadas${v ? ` · ${v} vencidas` : ''}</small></button>
           <div class="lx-n lx-ok"><span>Realizado</span><b>${msN(hr, 1)} ha</b><small>${n('H')} pasadas</small></div>
           <div class="lx-pie">${F.map(f => `${f.Lb.c} ${msN(f.hp, 0)} ha pend.`).join(' · ')}${pr ? ` · ${pr} programadas` : ''}</div></div></div>`; }
-    return '<div class="lab-flash lx-vacio" aria-hidden="true"></div>'; })();   // sin labor elegida: espacio reservado (el general está en 📊 Indicadores)
+    // Con «Todas»: área en grande de las suertes que muestra la tabla con TODOS los filtros, y lo pendiente de cada labor en ellas
+    // (28 dic 2026). Con «Listas para…» prendidas, cada labor cuenta solo las de su lista, igual que los recuadros de arriba
+    const act = [labE.zona ? `Zona ${labE.zona}` : '', labE.hac ? msHacN(labE.hac) : '', labE.desp ? (labE.desp === 'si' ? '🍂 Despajadas' : 'Sin despajar') : '',
+      labE.edad ? (LAB_EDADES.find(x => x[0] === labE.edad) || [])[1] : '', labE.impl ? `🔧 ${labE.impl}` : '', labE.fuente ? 'Origen' : '', labE.txt ? `«${labE.txt}»` : '', labE.estado === 'hecha' ? 'Realizadas' : labE.estado === 'pend' ? 'Pendientes' : labE.estado === 'tarde' ? `Tardías +${LAB_TARDE} d` : labE.estado === 'sindato' ? 'Sin dato' : '', labE.lis.length === 2 ? 'Listas fert. y rot.' : labE.lis[0] === 'rotok' ? 'Listas para fertilizar' : labE.lis[0] === 'rotar' ? 'Listas para roturar' : '', {cos:'Solo cosechadas', enc:'En cosecha', sin7:'+7 días sin labor'}[labE.cos] || ''].filter(Boolean).join(' · ');
+    const fuera = labE.estado === 'cerrada' ? 'cerradas' : verQ ? 'quitadas' : '';
+    return `<div class="lab-flash lx-area${act ? ' on' : ''}" style="--c:#0f766e" title="Suma de las suertes que muestra la tabla con los filtros de abajo">
+      <div class="la-tot"><span>${act ? 'Área filtrada' : 'Área total'}</span><b>${msN(ha(L), 1)}<small> ha</small></b><em>${L.length} suertes ${fuera || 'en proceso'}</em>${act ? `<i title="${esc(act)}">${esc(act)}</i>` : ''}</div>
+      ${fuera ? '' : `<div class="la-pend"><span>Pendiente en estas suertes</span>${LAB_LABORES.map(Lb => { const A = L.filter(o => labCosPasa(o, Lb.k) && labPorHacer(labEstado(o, Lb).e));
+        return `<button type="button" data-lab-labor="${Lb.k}" style="--c:${Lb.col}" title="Ver ${esc(Lb.n)}">${Lb.ico} ${Lb.c || Lb.n}<b>${msN(sum(A, o => labHa(o, Lb)), 1)} ha</b><small>${A.length} st</small></button>`; }).join('')}</div>`}</div>`; })();
   // De dónde salen los datos: solo en el globo del título (para no llenar la página de texto)
   const origen = !B ? 'Sin Excel de labores pendientes cargado'
     : `${B.sn ? 'Excel' : 'Reporte'} ${B.archivo}${B.hoja ? ` · hoja ${B.hoja}` : ''} (${labF(B.fecha)}): ${nRep} suertes${nMs ? ` + ${nMs} cosechadas según el maestro que el Excel aún no trae` : ''} · ${msN(ha(T), 1)} ha`;
