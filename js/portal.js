@@ -109,7 +109,7 @@ function renderPortal(){
     <div class="pt-grid">
       ${card('aps', '📊', 'Dashboard Comité APS', 'Avance de renovación y siembra por zona, hacienda y suerte; labores, ruta de siembra y presupuesto.',
         `${esc(DB.meta.semana)} · <b>${f2(ha)} ha</b> sembradas · <b>${pct}%</b> vs ppto`, 'var(--cyan)')}
-      ${card('simulador', '💰', 'Simulador de costos', 'Costo por suerte según labor, contratista y pases, comparado con el presupuesto.',
+      ${card('simulador', '💰', ES_LOCAL ? 'Costos y simulador' : 'Simulador de costos', ES_LOCAL ? 'Costos reales de Levante y de APS por suerte según las planillas, y simulador de lo que falta.' : 'Costo por suerte según labor, contratista y pases, comparado con el presupuesto.',
         `${S.length} suertes en proceso · <b>${moneyM(simTot)}</b> · ${simDifT >= 0 ? 'ahorro' : 'sobrecosto'} ${moneyM(Math.abs(simDifT))}`, 'var(--green)')}
       ${typeof labResumen !== 'function' || typeof maestroSuertes !== 'function' || !maestroSuertes() ? '' : (() => { const R = labResumen(), u = R.L.reduce((a, l) => a + l.urg.length, 0), v = R.L.reduce((a, l) => a + l.ven.length, 0);
         return card('lab', '🚜', 'Control labores campo', 'Levante de socas: 1ra y 2da roturación y fertilización por suerte, con contratista, área realizada e indicadores.',

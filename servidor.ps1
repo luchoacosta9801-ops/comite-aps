@@ -4,6 +4,7 @@
 param([int]$Puerto = 8080)
 
 $raiz = $PSScriptRoot
+Add-Type -AssemblyName System.Web
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $tipos = @{
   '.html'='text/html; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.js'='text/javascript; charset=utf-8'
@@ -166,6 +167,35 @@ function Cana($ctx) {
   $res.Headers.Add('Cache-Control', 'no-store')
   $res.OutputStream.Write($bytes, 0, $bytes.Length)
 }
+# GET /api/planillas: costos reales. Excel de Documents\LIQUIDACIONES\Reporte planilla (reporte de planillas) y el de códigos
+# (Documents\LIQUIDACIONES\REPORTE … PROGRAMACION … más reciente, hoja Labores: A = APS/LEV, B = código).
+# ?info=1: nombres y fechas · ?archivo=nombre: ese reporte · ?codigos=1: el de códigos. Solo para ESTE PC: nunca se suben a GitHub.
+$carpetaLiq = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'LIQUIDACIONES'
+function Planillas($ctx) {
+  $req = $ctx.Request; $res = $ctx.Response
+  $origen = $req.Headers['Origin']
+  if ($req.Headers['X-Comite'] -ne '1' -or ($origen -and $origen -ne "http://localhost:$Puerto")) {
+    return Responder $res 403 @{ ok = $false; error = 'Origen no permitido' }
+  }
+  $plan = @(Get-ChildItem -Path (Join-Path $carpetaLiq 'Reporte planilla') -Filter '*.xls*' -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending)
+  $cod = Get-ChildItem -Path $carpetaLiq -Filter 'REPORTE*PROGRAMACI*.xls*' -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notlike '~$*' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($req.QueryString['info']) {
+    if (-not $plan.Count) { return Responder $res 200 @{ ok = $false; error = 'No hay Excel en LIQUIDACIONES\Reporte planilla' } }
+    return Responder $res 200 @{ ok = $true; archivos = @($plan | ForEach-Object { @{ archivo = $_.Name; fecha = $_.LastWriteTime.ToString('s') } })
+      codigos = $(if ($cod) { @{ archivo = $cod.Name; fecha = $cod.LastWriteTime.ToString('s') } } else { $null }) }
+  }
+  $pedido = [Web.HttpUtility]::ParseQueryString($req.Url.Query, [Text.Encoding]::UTF8)['archivo']
+  $f = if ($req.QueryString['codigos']) { $cod } else { $plan | Where-Object { $_.Name -eq $pedido } | Select-Object -First 1 }
+  if (-not $f) { return Responder $res 404 @{ ok = $false; error = 'No encontré ese Excel en la carpeta' } }
+  $tmp = [IO.Path]::GetTempFileName(); Copy-Item $f.FullName $tmp -Force   # copia temporal por si está abierto en Excel
+  $bytes = [IO.File]::ReadAllBytes($tmp); Remove-Item $tmp -ErrorAction SilentlyContinue
+  $res.ContentType = 'application/octet-stream'
+  $res.Headers.Add('Cache-Control', 'no-store')
+  $res.OutputStream.Write($bytes, 0, $bytes.Length)
+}
+
 # POST /api/guardar-video: guarda el video institucional de la portada (lo graba _privado/video/componer.html)
 # Solo ese archivo, solo MP4 o WebM y hasta 60 MB.
 function GuardarVideo($ctx) {
@@ -212,6 +242,8 @@ while ($http.IsListening) {
       Levante $ctx
     } elseif ($ruta -eq 'api/cana') {
       Cana $ctx
+    } elseif ($ruta -eq 'api/planillas') {
+      Planillas $ctx
     } elseif ($ruta -eq 'api/freatico') {
       Freatico $ctx
     } elseif ($ruta -eq 'api/publicar' -and $ctx.Request.HttpMethod -eq 'POST') {

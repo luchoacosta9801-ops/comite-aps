@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Comité APS · Dashboard Ejecutivo</title>
 <meta name="theme-color" content="#0077aa">
-<meta name="app-version" content="404">
+<meta name="app-version" content="405">
 <link rel="icon" href="img/icono-192.png" type="image/png">
 <link rel="apple-touch-icon" href="img/icono-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/styles.css?v=404">
+<link rel="stylesheet" href="css/styles.css?v=405">
 </head>
 <body>
 <div class="toast" id="toast"></div>
@@ -113,6 +113,9 @@
 
   <!-- Simulador de costos por suerte (se muestra con el botón 💰 Simulador) -->
   <section class="sim" id="simulador">
+    <div id="cost-nav"></div>
+    <div id="cost-cuerpo"></div>
+    <div id="sim-cuerpo">
     <div class="sim-top">
       <div><div class="sim-tit">💰 Simulador de costos · suertes en proceso</div><div class="sim-subt" id="sim-sub"></div></div>
       <div class="sim-ayuda">Costo $/ha = pases × tarifa del contratista · Total $ = costo $/ha × área · Diferencia = presupuesto − costo</div>
@@ -123,6 +126,7 @@
       <summary>⚙️ Tarifas por contratista y presupuesto por labor</summary>
       <div id="sim-param-cuerpo"></div>
     </details>
+    </div>
   </section>
 
   <section>
@@ -290,23 +294,24 @@
   <div style="text-align:center;padding:12px 0;font-size:9px;color:var(--muted);border-top:1px solid var(--bdr)" id="footer"></div>
 </main>
 
-<script src="js/datos.js?v=404"></script>
-<script src="js/data.js?v=404"></script>
-<script src="js/store.js?v=404"></script>
-<script src="js/importer.js?v=404"></script>
-<script src="js/app.js?v=404"></script>
-<script src="js/exportar.js?v=404"></script>
-<script src="js/gestion.js?v=404"></script>
-<script src="js/sim-datos.js?v=404"></script>
-<script src="js/simulador.js?v=404"></script>
-<script src="js/portal.js?v=404"></script>
-<script src="js/freatico.js?v=404"></script>
-<script src="js/freatico-comp.js?v=404"></script>
-<script src="js/maestro.js?v=404"></script>
-<script src="js/freatico-cosecha.js?v=404"></script>
-<script src="js/labores.js?v=404"></script>
-<script src="js/inge.js?v=404"></script>
-<script src="js/acceso.js?v=404"></script>
+<script src="js/datos.js?v=405"></script>
+<script src="js/data.js?v=405"></script>
+<script src="js/store.js?v=405"></script>
+<script src="js/importer.js?v=405"></script>
+<script src="js/app.js?v=405"></script>
+<script src="js/exportar.js?v=405"></script>
+<script src="js/gestion.js?v=405"></script>
+<script src="js/sim-datos.js?v=405"></script>
+<script src="js/simulador.js?v=405"></script>
+<script src="js/portal.js?v=405"></script>
+<script src="js/freatico.js?v=405"></script>
+<script src="js/freatico-comp.js?v=405"></script>
+<script src="js/maestro.js?v=405"></script>
+<script src="js/freatico-cosecha.js?v=405"></script>
+<script src="js/labores.js?v=405"></script>
+<script src="js/costos.js?v=405"></script>
+<script src="js/inge.js?v=405"></script>
+<script src="js/acceso.js?v=405"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
