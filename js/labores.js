@@ -420,8 +420,8 @@ function labRenderTabla(cont){
     const cz = !ed ? '' : o.cierre ? `<button type="button" class="lab-cz" data-lab-cierre="${esc(o.key)}|abrir" title="${esc(o.cierre.t)} · tocar para reabrir (vuelve a sumar en proceso)">🔓 Reabrir</button>`
       : labTodoHecho(o) ? `<button type="button" class="lab-cz" data-lab-cierre="${esc(o.key)}|cerrar" title="${o.x.par ? `Las labores están realizadas, pero el Excel marca esta suerte como parcial (${msN(o.x.par, 2)} ha): revisa que esté toda el área y ciérrala` : 'Las labores están realizadas pero alguna es parcial: ciérrala si ya no se va a completar'} (deja de sumar en el área en proceso)">🔒 Cerrar</button>`
       : `<button type="button" class="lab-cz lab-cz-pe" data-lab-cierre="${esc(o.key)}|cerrar" title="Cerrar aunque tenga labores pendientes (por ejemplo, si ya no se van a hacer): deja de sumar en el área en proceso">🔒 Cerrar</button>`;
-    if (o.quitada) return `<td class="lab-acc-fila"><small class="lab-t" title="Quitada del control el ${labF(o.quitada.f)}">🚫 ${esc(o.quitada.m || 'Quitada')} · ${labF(o.quitada.f)}</small>${ed ? `<button type="button" class="lab-cz" data-lab-devolver="${esc(o.key)}" title="Vuelve al control de labores (con lo que tenía anotado)">↩ Devolver</button>` : ''}</td>`;
-    const qt = ed ? `<button type="button" class="lab-qt" data-lab-quitar="${esc(o.key)}" title="Quitar del control: no se le van a hacer labores (no cuenta en pendientes, cerradas ni indicadores; se puede devolver)">🚫</button>` : '';
+    if (o.quitada) return `<td class="lab-acc-fila"><small class="lab-t" title="Retirada del control el ${labF(o.quitada.f)}">🚫 ${esc(o.quitada.m || 'Retirada')} · ${labF(o.quitada.f)}</small>${ed ? `<button type="button" class="lab-cz" data-lab-devolver="${esc(o.key)}" title="Vuelve al control de labores (con lo que tenía anotado)">↩ Devolver</button>` : ''}</td>`;
+    const qt = ed ? `<button type="button" class="lab-qt" data-lab-quitar="${esc(o.key)}" title="Retirar del control: no se le van a hacer labores (no cuenta en pendientes, cerradas ni indicadores; se puede devolver)">🚫</button>` : '';
     return `<td class="lab-acc-fila">${cz}${qt}<button type="button" class="plegar-todo lab-fbtn" data-lab-ficha="${esc(o.key)}" title="Ficha de labores: roturación y fertilización (con quién, implemento, producto)">📝</button>${ed ? `<button type="button" class="lab-env${yaEn ? ' ya' : ''}" data-lab-env="${esc(o.key)}" title="${yaEn ? `Ya está en la programación de la semana del ${labF(semPg)} (tócalo para enviar otra labor)` : `Enviar a la programación de la semana del ${labF(semPg)}`}">${yaEn ? '✓ Enviada' : '📤 Enviar'}</button>` : ''}</td>`; };
   const despCel = o => { const si = labDespajada(o), f = (o.reg.desp || {}).f;
     return `<td class="lab-despc">${ed && !o.quitada ? `<button type="button" class="lab-desp ${si ? 'on' : ''}" data-lab-desp="${esc(o.key)}" title="${si ? `Despajada${f ? ' (marcada el ' + labF(f) + ')' : ''} · tocar para quitar` : 'Sin despajar · tocar para marcar despajada'}">${si ? '🍂 Despajada' : 'Sin despajar'}</button>` : si ? `<span class="lab-desp on" title="Despajada${f ? ' · ' + labF(f) : ''}">🍂 Despajada</span>` : '<span class="lab-desp">Sin despajar</span>'}</td>`; };
@@ -462,7 +462,7 @@ function labRenderTabla(cont){
   // Botones de estado con su cuenta (con los demás filtros): todas / realizadas / pendientes / vencidas / sin dato
   const baseT = T.filter(o => labSelPasa(o) && labDespPasa(o) && labEdadPasa(o) && (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac) && (!labE.fuente || o.fuente === labE.fuente)), base = baseT.filter(o => !o.cierre);
   const nEst = v => v === 'quitada' ? TQ.filter(o => (!labE.zona || String(o.x.zona) === labE.zona) && (!labE.hac || o.x.hac === labE.hac)).length : v === 'cerrada' ? baseT.length - base.length : !v ? base.length : base.filter(o => LbSel ? labCumple(labEstado(o, LbSel).e, v, o) : (() => { const E = labSelLabs().map(Lb => labEstado(o, Lb).e); return v === 'hecha' ? E.every(e => labCumple(e, v, o)) : E.some(e => labCumple(e, v, o)); })()).length;
-  const estBtns = `<div class="lab-pills">${[['', 'Todas'], ['hecha', 'Realizadas'], ['pend', 'Pendientes'], ['tarde', `Tardías +${LAB_TARDE} d`], ['sindato', 'Sin dato'], ['cerrada', '🔒 Cerradas'], ['quitada', '🚫 Quitadas']].filter(([v]) => (v !== 'sindato' && v !== 'cerrada' && v !== 'quitada') || nEst(v) || labE.estado === v).map(([v, t]) =>
+  const estBtns = `<div class="lab-pills">${[['', 'Todas'], ['hecha', 'Realizadas'], ['pend', 'Pendientes'], ['tarde', `Tardías +${LAB_TARDE} d`], ['sindato', 'Sin dato'], ['cerrada', '🔒 Cerradas'], ['quitada', '🚫 Retiradas']].filter(([v]) => (v !== 'sindato' && v !== 'cerrada' && v !== 'quitada') || nEst(v) || labE.estado === v).map(([v, t]) =>
     `<button type="button" class="${labE.estado === v ? 'on' : ''} est-${v || 'todas'}" data-lab-est="${v}">${t} <b>${nEst(v)}</b></button>`).join('')}</div>`;
   // Indicador rápido (a la derecha de los filtros): con una labor elegida, dona de avance + hectáreas pendientes y
   // realizadas; con «Todas», el área filtrada en grande y lo pendiente por labor (mismo tamaño, para que nada se mueva al cambiar de labor). Usa zona, hacienda y origen (incluye las cerradas en lo realizado)
@@ -493,7 +493,7 @@ function labRenderTabla(cont){
     // (28 dic 2026). Con «Listas para…» prendidas, cada labor cuenta solo las de su lista, igual que los recuadros de arriba
     const act = [labE.zona ? `Zona ${labE.zona}` : '', labE.hac ? msHacN(labE.hac) : '', labE.desp ? (labE.desp === 'si' ? '🍂 Despajadas' : 'Sin despajar') : '',
       labE.edad ? (LAB_EDADES.find(x => x[0] === labE.edad) || [])[1] : '', labE.impl ? `🔧 ${labE.impl}` : '', labE.fuente ? 'Origen' : '', labE.txt ? `«${labE.txt}»` : '', labE.estado === 'hecha' ? 'Realizadas' : labE.estado === 'pend' ? 'Pendientes' : labE.estado === 'tarde' ? `Tardías +${LAB_TARDE} d` : labE.estado === 'sindato' ? 'Sin dato' : '', labE.lis.length === 2 ? 'Listas fert. y rot.' : labE.lis[0] === 'rotok' ? 'Listas para fertilizar' : labE.lis[0] === 'rotar' ? 'Listas para roturar' : '', {cos:'Solo cosechadas', enc:'En cosecha', sin7:'+7 días sin labor'}[labE.cos] || ''].filter(Boolean).join(' · ');
-    const fuera = labE.estado === 'cerrada' ? 'cerradas' : verQ ? 'quitadas' : '';
+    const fuera = labE.estado === 'cerrada' ? 'cerradas' : verQ ? 'retiradas' : '';
     return `<div class="lab-flash lx-area${act ? ' on' : ''}" style="--c:#0f766e" title="Suma de las suertes que muestra la tabla con los filtros de abajo">
       <div class="la-tot"><span>${act ? 'Área filtrada' : 'Área total'}</span><b>${msN(ha(L), 1)}<small> ha</small></b><em>${L.length} suertes ${fuera || 'en proceso'}</em>${act ? `<i title="${esc(act)}">${esc(act)}</i>` : ''}</div>
       ${fuera ? '' : `<div class="la-pend"><span>Pendiente en estas suertes</span>${LAB_LABORES.map(Lb => { const A = L.filter(o => labCosPasa(o, Lb.k) && labPorHacer(labEstado(o, Lb).e));
@@ -681,12 +681,12 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // 🚫 Quitar una suerte del control (desde la tabla o la ficha)
 function labQuitarCtrl(key){
   if (!MODO_EDICION) return; const s = key.split('|')[0];
-  const m = prompt(`¿Quitar la suerte ${s} del control de labores?\n\nNo cuenta en pendientes, cerradas ni indicadores, y sale de la programación pendiente. Se puede devolver desde «🚫 Quitadas».\n\nMotivo (opcional):`, 'No se le van a hacer labores');
+  const m = prompt(`¿Retirar la suerte ${s} del control de labores?\n\nNo cuenta en pendientes, cerradas ni indicadores, y sale de la programación pendiente. Se puede devolver desde «🚫 Retiradas».\n\nMotivo (opcional):`, 'No se le van a hacer labores');
   if (m === null) return;
   if (labE.ficha === key) { labFichaEl().innerHTML = ''; labE.ficha = null; labE.sucio = false; }
   modCambio(() => { labSet(key, 'quitar', 'f', labHoy()); labSet(key, 'quitar', 'm', m.trim() || 'No se le van a hacer labores');
     const P = (DB.labores || {}).prog || {}; Object.keys(P).forEach(w => { P[w] = P[w].filter(r => r.key !== key || r.ok); if (!P[w].length) delete P[w]; }); });
-  toast(`🚫 ${s} quitada del control · recuerda 🚀 Publicar`);
+  toast(`🚫 ${s} retirada del control · recuerda 🚀 Publicar`);
 }
 function labSet(key, k, campo, valor){
   const D = DB.labores = DB.labores || {params:{}, reg:{}}; D.reg = D.reg || {};
@@ -844,7 +844,7 @@ function labFicha(key){
       ${multi ? '' : (() => { const ci = o.cierre, comp = labTodoHecho(o);
         return `<div class="lf-sec" style="--c:#475569"><div class="lf-h">🔒 Cierre de la suerte <span class="lab-chip" style="${ci ? 'color:#334155;background:#e2e8f0' : 'color:#b45309;background:#fef3c7'}">${ci ? 'Cerrada' : 'En proceso'}</span></div>
           <div class="meta lf-ayuda">${ci ? `${esc(ci.t)}. Ya no suma en el área en proceso.` : comp ? (o.x.par && LAB_LABORES.every(Lb => (o.reg[Lb.k] || {}).at !== 'parcial') ? `Las labores están realizadas, pero el Excel marca esta suerte como <b>parcial (${msN(o.x.par, 2)} ha)</b>. Revisa que la fertilización cubra toda el área y ciérrala.` : 'Las labores están realizadas, pero alguna es parcial. Si ya no se va a completar, ciérrala.') : 'Se cierra sola cuando la 1ra y 2da roturación y la fertilización estén realizadas en el 100 % del área.'}</div>
-          ${ed ? `<button type="button" class="plegar-todo" data-lf-cierre="${ci ? 'abrir' : 'cerrar'}">${ci ? '🔓 Reabrir (vuelve a sumar en proceso)' : '🔒 Cerrar suerte ya'}</button> <button type="button" class="plegar-todo" data-lf-quitarctrl title="No se le van a hacer labores: sale del control sin contarla como cerrada">🚫 Quitar del control</button>` : ''}</div>`; })()}
+          ${ed ? `<button type="button" class="plegar-todo" data-lf-cierre="${ci ? 'abrir' : 'cerrar'}">${ci ? '🔓 Reabrir (vuelve a sumar en proceso)' : '🔒 Cerrar suerte ya'}</button> <button type="button" class="plegar-todo" data-lf-quitarctrl title="No se le van a hacer labores: sale del control sin contarla como cerrada">🚫 Retirar del control</button>` : ''}</div>`; })()}
       <div class="meta lf-ayuda">Lo que respondas aquí manda sobre el Excel. ${ed ? 'Se guarda solo; recuerda 🚀 Publicar.' : ''}</div>
       ${ed && !multi && o.fuente === 'manual' ? `<div class="lf-quitar"><button type="button" class="plegar-todo" data-lf-quitar="${esc(o.x.s)}|${esc(o.x.ultCorte)}">🗑 Quitar esta suerte agregada</button></div>` : ''}
     </div></div>${dl('contr')}${dl('impl')}${dl('prod')}</div>`;
