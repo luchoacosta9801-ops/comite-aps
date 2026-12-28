@@ -116,7 +116,7 @@ function labCanaDesdeServidor(auto){
     if (!info || !info.ok) return;
     if (C0.archivo === info.archivo && C0.mod && C0.mod >= String(info.fecha).slice(0, 19)) return;
     return traer();
-  }).catch(() => {});
+  }).catch(e => { if (ES_LOCAL) toast('⚠ No se pudo actualizar la caña ingresada: ' + (e.message || e) + ' · toca 🔄', 8000); });
 }
 
 // Suertes del control: las del reporte (cada corte) + las cosechadas según el maestro que el reporte no trae
@@ -476,9 +476,9 @@ function labRenderTabla(cont){
   const origen = !B ? 'Sin Excel de labores pendientes cargado'
     : `${B.sn ? 'Excel' : 'Reporte'} ${B.archivo}${B.hoja ? ` · hoja ${B.hoja}` : ''} (${labF(B.fecha)}): ${nRep} suertes${nMs ? ` + ${nMs} cosechadas según el maestro que el Excel aún no trae` : ''} · ${msN(ha(T), 1)} ha`;
   cont.innerHTML = `
-    <div class="lab-top"><div class="sim-tit" title="${esc(origen)}">🚜 Control labores campo${B ? '' : ' <small class="lab-aviso">sin Excel cargado</small>'}${B && B.mod ? `<small class="lab-ver" title="Hora en que se guardó el Excel que muestra el panel">Excel guardado ${labHoraTxt(B.mod)}</small>` : ''}</div>
-      <div class="lab-acc">${ed ? `<label class="lab-ico" title="Cargar Excel de labores pendientes · o un Excel descargado con ⬇️ para restaurar el panel">📂<input type="file" id="lab-archivo" accept=".xlsx,.xls,.xlsm" hidden></label>
-        <button type="button" class="lab-ico" data-lab-servidor title="Traer el último Excel de Documents\\OPERACIONES CAMPO - LEVANTE">🔄</button>
+    <div class="lab-top"><div class="sim-tit" title="${esc(origen)}">🚜 Control labores campo${B ? '' : ' <small class="lab-aviso">sin Excel cargado</small>'}${B && B.mod ? `<small class="lab-ver" title="Hora en que se guardó el Excel que muestra el panel">Excel guardado ${labHoraTxt(B.mod)}</small>` : ''}${(labDatos().cana || {}).archivo ? `<small class="lab-ver" title="Último Excel de caña ingresada (báscula) que está usando el panel">🌾 ${esc(labDatos().cana.archivo.replace(/\.xls\w*$/i, ''))}</small>` : ''}</div>
+      <div class="lab-acc">${ed ? `<label class="lab-ico" title="Cargar Excel de labores pendientes o de caña ingresada · o un Excel descargado con ⬇️ para restaurar el panel">📂<input type="file" id="lab-archivo" accept=".xlsx,.xls,.xlsm" hidden></label>
+        <button type="button" class="lab-ico" data-lab-servidor title="Traer de la carpeta OPERACIONES CAMPO - LEVANTE el último Excel de labores pendientes y el último de caña ingresada">🔄</button>
         <button type="button" class="lab-add-btn" data-lab-add title="Agregar una suerte (por ejemplo, una cosechada hace poco) a mano o desde un Excel">➕ Suerte</button>` : ''}
         <button type="button" class="lab-ico" data-lab-excel title="Descargar en Excel toda la información (suertes, fechas, áreas, contratistas, programación) · sirve de respaldo: con 📂 se vuelve a cargar">⬇️</button></div></div>
     ${cosSel}
@@ -619,7 +619,12 @@ function labCargarArchivo(file){
     // ¿Es un Excel descargado con ⬇️ (trae la hoja «Respaldo»)? Entonces se restaura el panel completo
     let R = null; try { R = labLeerRespaldo(X, X.read(buf, {type:'array', sheets:['Respaldo']})); } catch (e) { R = null; }
     if (R) { labRestaurar(R, file.name); return; }
-    labAplicar(Object.assign(labLeerReporte(X, buf, file.name, labISO(new Date(file.lastModified))), {mod:labHoraISO(new Date(file.lastModified))})); }).catch(e => toast('⚠ ' + (e.message || e)));
+    const mod = labHoraISO(new Date(file.lastModified)); let rep;
+    // ¿Es el Excel diario de caña ingresada (báscula)? También se carga por aquí
+    try { rep = labLeerReporte(X, buf, file.name, mod.slice(0, 10)); }
+    catch (e) { let C = null; try { C = labCanaLeer(X, buf, file.name); } catch (e2) { throw new Error('Este Excel no es ni el de labores pendientes (hoja «Hoja1 (2)» o «BD») ni el de caña ingresada (hoja «SUERTES»)'); }
+      labCanaAplicar(Object.assign(C, {mod})); return; }
+    labAplicar(Object.assign(rep, {mod})); }).catch(e => toast('⚠ ' + (e.message || e)));
 }
 // auto = true: solo pregunta la hora del Excel de la carpeta y lo trae si es otro archivo o se guardó después del cargado
 // (al abrir el panel en modo editor, al recargar la página y al volver a la pestaña); sin avisos si el servidor no está
@@ -636,7 +641,7 @@ function labDesdeServidor(auto){
         labAplicar(Object.assign(labLeerReporte(X, buf, nom, fh.slice(0, 10)), {mod:fh.slice(0, 19)})); }); })
       .finally(() => { labTrayendo = false; }); };
   if (!auto) { toast('⏳ Buscando el último Excel de labores pendientes…');
-    traer().catch(e => toast('⚠ ' + (e.message === 'Failed to fetch' ? 'El servidor de este PC no responde' : e.message || e))); return; }
+    return traer().catch(e => toast('⚠ ' + (e.message === 'Failed to fetch' ? 'El servidor de este PC no responde' : e.message || e))); }
   fetch(API_BASE + 'api/levante?info=1', H).then(r => r.ok ? r.json() : null).then(info => {
     if (!info || !info.ok) return; const B = labReporte();
     if (B && B.archivo === info.archivo && B.mod && B.mod >= String(info.fecha).slice(0, 19)) return;
@@ -941,7 +946,7 @@ q('labores').addEventListener('click', e => {
     labMarcar(key, k, que); return; }
   if (t.closest('[data-lab-add]')) { labE.add = null; labAgregar(); return; }
   if (t.closest('[data-lab-excel]')) { labExcel(); return; }
-  if (t.closest('[data-lab-servidor]')) { labDesdeServidor(); labCanaDesdeServidor(); return; }
+  if (t.closest('[data-lab-servidor]')) { Promise.resolve(labDesdeServidor()).then(() => setTimeout(() => labCanaDesdeServidor(), 2500)); return; }   // uno después del otro: así se leen los dos avisos
   if (t.closest('[data-lab-quitar]')) { if (confirm('¿Quitar el Excel de labores pendientes? Quedan solo las suertes cosechadas según el maestro (lo anotado en las fichas no se borra).')) modCambio(() => { delete DB.levante; }); return; }
   const lb = t.closest('[data-lab-labor]');
   const es = t.closest('[data-lab-est]'); if (es) { labE.estado = es.dataset.labEst; renderLabores(); return; }
