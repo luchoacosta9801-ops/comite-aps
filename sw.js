@@ -1,6 +1,6 @@
 // Cache para que la app abra sin internet una vez instalada.
-const CACHE = 'comite-aps-v405';
-const ARCHIVOS = ['./','index.html','css/styles.css?v=405','js/datos.js?v=405','js/data.js?v=405','js/store.js?v=405','js/importer.js?v=405','js/app.js?v=405','js/exportar.js?v=405','js/gestion.js?v=405','js/sim-datos.js?v=405','js/simulador.js?v=405','js/portal.js?v=405','js/inge.js?v=405','img/logo-riopaila.png','img/portada.svg','img/icono-192.png','manifest.webmanifest'];
+const CACHE = 'comite-aps-v406';
+const ARCHIVOS = ['./','index.html','css/styles.css?v=406','js/datos.js?v=406','js/data.js?v=406','js/store.js?v=406','js/importer.js?v=406','js/app.js?v=406','js/exportar.js?v=406','js/gestion.js?v=406','js/sim-datos.js?v=406','js/simulador.js?v=406','js/portal.js?v=406','js/inge.js?v=406','img/logo-riopaila.png','img/portada.svg','img/icono-192.png','manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
@@ -12,6 +12,9 @@ self.addEventListener('activate', e => {
 // así siempre llega lo último publicado; la caché propia solo sirve sin conexión.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Los pedidos al servidor de este PC (Excel de costos, caña, levante…) pasan directo: repetirlos aquí les quitaba
+  // la cabecera X-Comite («Origen no permitido») y además guardaba esos archivos en la caché
+  if (new URL(e.request.url).pathname.includes('/api/')) return;
   const propio = new URL(e.request.url).origin === location.origin;
   const red = propio ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request);
   e.respondWith(
