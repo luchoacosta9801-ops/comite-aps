@@ -1868,3 +1868,5 @@ button.disp-x{color:#b91c1c}
 .cost-real{color:var(--green)!important;font-weight:700}
 .sim-card-k:has(> :nth-child(4)){grid-template-columns:repeat(4,1fr)}
 @media(max-width:640px){.sim-card-k:has(> :nth-child(4)){grid-template-columns:repeat(2,1fr)}.cost-bar input[type=search]{flex:1 1 100%}.cost-acc{margin-left:0}}
+.cost-gr td{background:#e3eef6!important;font-weight:700;color:var(--text)}
+.cost-t td.cost-ade{background:#fff8ec}.cost-t td.cost-pre{background:#f0f9f3}

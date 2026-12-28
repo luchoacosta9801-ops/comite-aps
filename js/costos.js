@@ -6,6 +6,8 @@
 const costE = {vista:'', sim:'aps', orden:'tot', asc:false, lev:'proc', aps:'comite', anio:'', zona:'', txt:'', ver:new Set(), tRot:null, tFert:null};
 let COSTOS = null, costEstado = '', costTrabajo = null;
 const COST_FERT = c => /^(515|517|591)$/.test(c);
+// APS: códigos 100 a 199 = adecuación; de 200 en adelante = preparación (Luis, 28 dic 2026)
+const COST_ADE = c => +c < 200;
 const costHay = () => ES_LOCAL && location.protocol.startsWith('http');
 
 // ── Guardado en este navegador (IndexedDB) ──
@@ -102,8 +104,8 @@ function costAPS(){
   const reg = COSTOS.regs.filter(x => x.t === 'aps' && (!costE.anio || x.f.startsWith(costE.anio))), R = {}; reg.forEach(x => (R[x.s] = R[x.s] || []).push(x));
   const ms = {}; (typeof maestroSuertes === 'function' && maestroSuertes() ? msFilas() : []).forEach(x => { if (!ms[x.s]) ms[x.s] = x; });
   Object.keys(R).forEach(s => { const m = ms[s] || {}; if (!M[s]) add(s, {hac:m.hac, z:String(m.zona ?? ''), a:+m.area || 0, est:'otra'}); });
-  return Object.values(M).map(x => { const r = R[x.s] || [], tot = sum(r, y => y.v), arr = sum(r.filter(y => y.az), y => y.v);
-    return Object.assign(x, {hac:msHacN(x.hac), R:r, tot, arr, ha:x.a ? tot / x.a : 0, f:r.reduce((a, y) => y.f > a ? y.f : a, '')}); });
+  return Object.values(M).map(x => { const r = R[x.s] || [], tot = sum(r, y => y.v), arr = sum(r.filter(y => y.az), y => y.v), ade = sum(r.filter(y => COST_ADE(y.c)), y => y.v), pre = tot - ade;
+    return Object.assign(x, {hac:msHacN(x.hac), R:r, tot, arr, ade, pre, adeHa:x.a ? ade / x.a : 0, preHa:x.a ? pre / x.a : 0, ha:x.a ? tot / x.a : 0, f:r.reduce((a, y) => y.f > a ? y.f : a, '')}); });
 }
 const COST_EST = {proc:'🔄 En proceso', semb:'✅ Sembrada', pend:'⏳ Pendiente', otra:'Fuera del comité'};
 
@@ -118,8 +120,12 @@ const costChips = (campo, O) => `<div class="cost-chips">${O.map(([v, t]) => `<b
 function costDetalle(R, a){
   if (!R.length) return '<div class="cost-det"><span class="meta">Sin costos en las planillas todavía.</span></div>';
   const A = {}; R.forEach(x => { const k = x.c + (x.az ? 'A' : ''), g = A[k] = A[k] || {c:x.c, az:x.az, v:0, F:{}}; g.v += x.v; g.F[x.f] = (g.F[x.f] || 0) + x.v; });
-  return `<div class="cost-det"><table class="sim-t"><thead><tr><th>Código</th><th>Actividad</th><th>Fecha de la planilla y valor</th><th class="n">Total</th><th class="n">$/ha</th></tr></thead><tbody>${Object.values(A).sort((x, y) => y.v - x.v).map(g =>
-    `<tr><td>${esc(g.c)}</td><td class="lab">${esc(costNom(g.c))}${g.az ? ' <span class="cost-arroz">🌾 arroz</span>' : ''}</td><td>${Object.entries(g.F).sort().map(([f, v]) => `${labF(f)}: ${costM(v)}`).join(' · ')}</td><td class="n b">${money(Math.round(g.v))}</td><td class="n">${a ? money(Math.round(g.v / a)) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+  const L = Object.values(A).sort((x, y) => y.v - x.v), filas = B => B.map(g =>
+    `<tr><td>${esc(g.c)}</td><td class="lab">${esc(costNom(g.c))}${g.az ? ' <span class="cost-arroz">🌾 arroz</span>' : ''}</td><td>${Object.entries(g.F).sort().map(([f, v]) => `${labF(f)}: ${costM(v)}`).join(' · ')}</td><td class="n b">${money(Math.round(g.v))}</td><td class="n">${a ? money(Math.round(g.v / a)) : '—'}</td></tr>`).join('');
+  // Las de APS van en dos grupos con su subtotal: adecuación y preparación
+  const grupo = (t, B) => { const v = sum(B, g => g.v); return `<tr class="cost-gr"><td colspan="3">${t}</td><td class="n">${money(Math.round(v))}</td><td class="n">${a ? money(Math.round(v / a)) : '—'}</td></tr>${B.length ? filas(B) : '<tr><td colspan="5" class="meta">Sin costos en las planillas</td></tr>'}`; };
+  const cuerpo = R[0].t === 'aps' ? grupo('🚧 Adecuación', L.filter(g => COST_ADE(g.c))) + grupo('🌱 Preparación', L.filter(g => !COST_ADE(g.c))) : filas(L);
+  return `<div class="cost-det"><table class="sim-t"><thead><tr><th>Código</th><th>Actividad</th><th>Fecha de la planilla y valor</th><th class="n">Total</th><th class="n">$/ha</th></tr></thead><tbody>${cuerpo}</tbody></table></div>`;
 }
 function costBarra(extra){
   return `<div class="cost-bar">${extra}<label class="fchip"><span>Zona</span><select class="fsel" data-cost-sel="zona">${[['', 'Todas'], ['1', 'Zona 1'], ['2', 'Zona 2']].map(([v, t]) => `<option value="${v}" ${costE.zona === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -144,20 +150,20 @@ function costVistaLev(){
 }
 function costVistaAps(){
   const T = costAPS(), G = {comite:T.filter(x => x.est !== 'otra'), proc:T.filter(x => x.est === 'proc'), semb:T.filter(x => x.est === 'semb'), otra:T.filter(x => x.est === 'otra')}, V = costFiltrar(G[costE.aps]), C = V.filter(x => x.tot > 0);
-  const t = sum(V, x => x.tot), aC = sum(C, x => x.a), arr = sum(V, x => x.arr), mx = C.length ? C.reduce((a, b) => b.ha > a.ha ? b : a) : null;
+  const t = sum(V, x => x.tot), aC = sum(C, x => x.a), arr = sum(V, x => x.arr), ade = sum(V, x => x.ade), pre = sum(V, x => x.pre), cA = V.filter(x => x.ade > 0).length, cP = V.filter(x => x.pre > 0).length, pHa = v => aC ? money(Math.round(v / aC)) : '—', pc = v => t ? `${msN(v / t * 100)} %` : '—';
   return `<div class="sim-kpis">
-      ${costKpi('Costo total', costM(t), `${C.length} de ${V.length} suertes con costo${costE.anio ? ` en ${costE.anio}` : ''}`)}
+      ${costKpi('Costo total', costM(t), `${C.length} de ${V.length} suertes con costo${costE.anio ? ` en ${costE.anio}` : ''}${arr ? ` · ${costM(arr)} en arroz` : ''}`)}
       ${costKpi('Costo por hectárea', aC ? money(Math.round(t / aC)) : '—', `sobre ${msN(aC, 1)} ha de las suertes con costo`, 'ok')}
-      ${costKpi('De eso, en arroz', costM(arr), t ? `${msN(arr / t * 100)} % del total` : '—')}
-      ${costKpi('Más alta por hectárea', mx ? esc(mx.s) : '—', mx ? `${money(Math.round(mx.ha))}/ha · ${esc(mx.hac)}` : '')}
+      ${costKpi('🚧 Adecuación', costM(ade), `<b>${pHa(ade)}/ha</b> · ${pc(ade)} del total · ${cA} suertes`)}
+      ${costKpi('🌱 Preparación', costM(pre), `<b>${pHa(pre)}/ha</b> · ${pc(pre)} del total · ${cP} suertes`)}
     </div>
     ${costBarra(costChips('aps', [['comite', `Comité APS (${G.comite.length})`], ['proc', `🔄 En proceso (${G.proc.length})`], ['semb', `✅ Sembradas (${G.semb.length})`], ['otra', `Fuera del comité (${G.otra.length})`]])
       + `<label class="fchip"><span>Año</span><select class="fsel" data-cost-sel="anio"><option value="">Todo</option>${COSTOS.anios.map(a => `<option ${costE.anio === a ? 'selected' : ''}>${a}</option>`).join('')}</select></label>`)}
-    <div class="sim-tw cost-tw"><table class="sim-t cost-t"><thead><tr>${costTh('s', 'Suerte')}${costTh('hac', 'Hacienda')}${costTh('z', 'Zona')}${costTh('est', 'Estado')}${costTh('a', 'Área', 1)}${costTh('f', 'Última planilla', 1)}${costTh('tot', 'Total', 1)}${costTh('ha', '$/ha', 1)}</tr></thead>
+    <div class="sim-tw cost-tw"><table class="sim-t cost-t"><thead><tr>${costTh('s', 'Suerte')}${costTh('hac', 'Hacienda')}${costTh('z', 'Zona')}${costTh('est', 'Estado')}${costTh('a', 'Área', 1)}${costTh('f', 'Última planilla', 1)}${costTh('ade', 'Adecuación', 1)}${costTh('adeHa', 'Adec. $/ha', 1)}${costTh('pre', 'Preparación', 1)}${costTh('preHa', 'Prep. $/ha', 1)}${costTh('tot', 'Total', 1)}${costTh('ha', 'Total $/ha', 1)}</tr></thead>
     <tbody>${costOrdenar(V).map(x => { const k = 'a' + x.s, ab = costE.ver.has(k);
-      return `<tr class="cost-fila" data-cost-ver="${esc(k)}"><td class="b">${ab ? '▾' : '▸'} ${esc(x.s)}</td><td>${esc(x.hac || '—')}</td><td>${esc(x.z || '—')}</td><td>${COST_EST[x.est]}${x.arr ? ' <span class="cost-arroz">🌾 arroz</span>' : ''}</td><td class="n">${x.a ? msN(x.a, 2) : '—'}</td><td class="n">${x.f ? labF(x.f) : '—'}</td><td class="n b">${x.tot ? costM(x.tot) : '—'}</td><td class="n b">${x.tot && x.a ? money(Math.round(x.ha)) : '—'}</td></tr>${ab ? `<tr><td colspan="8">${costDetalle(x.R, x.a)}</td></tr>` : ''}`; }).join('')}</tbody>
-    <tfoot><tr><td colspan="4">Total · ${V.length} suertes</td><td class="n">${msN(sum(V, x => x.a), 1)}</td><td></td><td class="n">${costM(t)}</td><td class="n">${aC ? money(Math.round(t / aC)) : '—'}</td></tr></tfoot></table></div>
-    <div class="cost-nota">Suma todo lo que hay en los reportes de la carpeta (${COSTOS.anios.join(' y ')}); con <b>Año</b> ves uno solo.${COSTOS.sinSuerte.aps ? ` Otros ${costM(COSTOS.sinSuerte.aps)} con códigos de APS vienen sin suerte en el reporte.` : ''}</div>`;
+      return `<tr class="cost-fila" data-cost-ver="${esc(k)}"><td class="b">${ab ? '▾' : '▸'} ${esc(x.s)}</td><td>${esc(x.hac || '—')}</td><td>${esc(x.z || '—')}</td><td>${COST_EST[x.est]}${x.arr ? ' <span class="cost-arroz">🌾 arroz</span>' : ''}</td><td class="n">${x.a ? msN(x.a, 2) : '—'}</td><td class="n">${x.f ? labF(x.f) : '—'}</td>${['ade', 'pre'].map(k => `<td class="n cost-${k}">${x[k] ? costM(x[k]) : '—'}</td><td class="n cost-${k}">${x[k] && x.a ? money(Math.round(x[k + 'Ha'])) : '—'}</td>`).join('')}<td class="n b">${x.tot ? costM(x.tot) : '—'}</td><td class="n b">${x.tot && x.a ? money(Math.round(x.ha)) : '—'}</td></tr>${ab ? `<tr><td colspan="12">${costDetalle(x.R, x.a)}</td></tr>` : ''}`; }).join('')}</tbody>
+    <tfoot><tr><td colspan="4">Total · ${V.length} suertes</td><td class="n">${msN(sum(V, x => x.a), 1)}</td><td></td><td class="n">${costM(ade)}</td><td class="n">${pHa(ade)}</td><td class="n">${costM(pre)}</td><td class="n">${pHa(pre)}</td><td class="n">${costM(t)}</td><td class="n">${pHa(t)}</td></tr></tfoot></table></div>
+    <div class="cost-nota"><b>Adecuación</b> = códigos 100 a 199 · <b>Preparación</b> = códigos de 200 en adelante. Los promedios por hectárea usan la misma área (las suertes con costo), así que adecuación + preparación = total.<br>Suma todo lo que hay en los reportes de la carpeta (${COSTOS.anios.join(' y ')}); con <b>Año</b> ves uno solo.${COSTOS.sinSuerte.aps ? ` Otros ${costM(COSTOS.sinSuerte.aps)} con códigos de APS vienen sin suerte en el reporte.` : ''}</div>`;
 }
 // ── Simulador de Levante: costo real + lo que falta, estimado con el valor promedio pagado por hectárea ──
 function costPromedios(){
@@ -192,8 +198,8 @@ function costSimAps(){
 function costExcel(){
   const lev = costE.vista === 'lev', V = costOrdenar(costFiltrar(lev ? costLevante().L.filter(x => costE.lev === 'todas' || (costE.lev === 'cer') === !!x.o.cierre) : costAPS().filter(x => costE.aps === 'comite' ? x.est !== 'otra' : x.est === costE.aps)));
   const r = n => Math.round(n || 0), A = lev ? [['Suerte', 'Hacienda', 'Zona', 'Área (ha)', 'Fecha cosecha', 'Roturación $', 'Fertilización $', 'Total $', '$/ha'], ...V.map(x => [x.s, x.hac, x.z, x.a, x.f, r(x.rot), r(x.fert), r(x.tot), r(x.ha)])]
-    : [['Suerte', 'Hacienda', 'Zona', 'Estado', 'Área (ha)', 'Total $', 'De eso arroz $', '$/ha'], ...V.map(x => [x.s, x.hac, x.z, COST_EST[x.est].replace(/^[^\wÀ-ÿ]+/, ''), x.a, r(x.tot), r(x.arr), r(x.ha)])];
-  const D = [['Suerte', 'Código', 'Actividad', 'Cultivo', 'Fecha planilla', 'Valor $'], ...V.flatMap(x => x.R.map(y => [x.s, +y.c, costNom(y.c), y.az ? 'Arroz' : 'Caña', y.f, r(y.v)]))];
+    : [['Suerte', 'Hacienda', 'Zona', 'Estado', 'Área (ha)', 'Adecuación $', 'Adecuación $/ha', 'Preparación $', 'Preparación $/ha', 'Total $', 'Total $/ha', 'De eso arroz $'], ...V.map(x => [x.s, x.hac, x.z, COST_EST[x.est].replace(/^[^\wÀ-ÿ]+/, ''), x.a, r(x.ade), r(x.adeHa), r(x.pre), r(x.preHa), r(x.tot), r(x.ha), r(x.arr)])];
+  const D = [['Suerte', 'Grupo', 'Código', 'Actividad', 'Cultivo', 'Fecha planilla', 'Valor $'], ...V.flatMap(x => x.R.map(y => [x.s, lev ? (COST_FERT(y.c) ? 'Fertilización' : 'Roturación') : COST_ADE(y.c) ? 'Adecuación' : 'Preparación', +y.c, costNom(y.c), y.az ? 'Arroz' : 'Caña', y.f, r(y.v)]))];
   cargarXLSX().then(X => { const wb = X.utils.book_new(); [[lev ? 'COSTOS LEVANTE' : 'COSTOS APS', A], ['DETALLE', D]].forEach(([n, F]) => { const h = X.utils.aoa_to_sheet(F); h['!cols'] = F[0].map((_, i) => ({wch:Math.min(40, Math.max(...F.slice(0, 200).map(f => String(f[i] ?? '').length)) + 2)})); X.utils.book_append_sheet(wb, h, n); });
     X.writeFile(wb, `costos-${lev ? 'levante' : 'aps'}-${labHoy()}.xlsx`); }).catch(e => toast('⚠ ' + (e.message || e)));
 }
