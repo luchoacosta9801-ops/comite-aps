@@ -1258,9 +1258,10 @@ const labPgFiltrar = (F, sinSec) => { const t = norm(labE.pgTxt || '');
       && labPgEdadOk(r) && labPgImplOk(r)
       && (!t || norm(`${r.s} ${hz.hac} ${r.contr || ''} ${labPgImpl(r)} ${r.prod || ''} ${r.obs || ''}`).includes(t)); }); };
 const labPgHayFiltro = () => !!(labE.pgContr || labE.pgHac || labE.pgZona || labE.pgDia || labE.pgOk || labE.pgRot || (labE.pgImpl && labE.pgSec !== 'fert') || labE.pgEdad || labE.pgTxt);
-// Grupos: sección (roturación / fertilización) → contratista (lista fija primero, otros, «Sin asignar» al final) → filas por
-// día, o en el orden de ruta puesto a mano (r.ord, 1..n dentro de sección + contratista; las que llegan después van al final)
-const labPgCmp = (a, b) => (a.ord || 1e9) - (b.ord || 1e9) || (a.dia || '9').localeCompare(b.dia || '9') || a.lab.localeCompare(b.lab);
+// Grupos: sección (roturación / fertilización) → contratista (lista fija primero, otros, «Sin asignar» al final) → filas de
+// más a menos días después de cosecha (29 dic 2026), o en el orden de ruta puesto a mano (r.ord, 1..n dentro de sección + contratista; las que llegan después van al final)
+const labPgDd = r => { const o = labPgPorKey().get(r.key); return o ? o.dd : -1; };   // días después de cosecha, a hoy
+const labPgCmp = (a, b) => (a.ord || 1e9) - (b.ord || 1e9) || labPgDd(b) - labPgDd(a) || (a.dia || '9').localeCompare(b.dia || '9') || a.lab.localeCompare(b.lab);
 const labPgHermanas = (L, r) => { const S = LAB_PG_SEC.find(x => x.labs.includes(r.lab)) || LAB_PG_SEC[0]; return L.filter(x => S.labs.includes(x.lab) && (x.contr || '') === (r.contr || '')).sort(labPgCmp); };
 // Pasa la fila id antes o después de la fila ref (las filas ocultas por un filtro conservan su lugar)
 function labPgMover(id, ref, despues){
@@ -1319,7 +1320,7 @@ function labProgramacion(){
   const Fv = labPgFiltrar(F), G = labPgGrupos(Fv), suma = R => sum(R, r => +r.ha || 0), sumOk = R => sum(R.filter(r => r.ok), r => +r.ha || 0);
   const resumen = R => `${R.length} suerte${R.length === 1 ? '' : 's'} · <b>${msN(suma(R), 1)} ha</b>${sumOk(R) ? ` · <em>${msN(sumOk(R), 1)} ha realizadas</em>` : ''}`;
   const filas = G.map(g => `<tr class="pg-g1" style="--c:${g.S.col}"><td colspan="9">${g.S.ico} <b>${g.S.n}</b> <span>${resumen(g.R)}</span></td></tr>`
-    + g.contrs.map(c => `<tr class="pg-g2" style="--c:${g.S.col}"><td colspan="9">👷 <b>${esc(c.c)}</b> <span>${resumen(c.filas)}</span>${ed && c.filas.some(r => r.ord) ? ` <button type="button" class="pg-ordia" data-pg-ordia="${c.filas[0].id}" title="Borra el orden puesto a mano de este contratista y vuelve al orden por día">↺ Ordenar por día</button>` : ''}</td></tr>${c.filas.map(fila).join('')}`).join('')).join('');
+    + g.contrs.map(c => `<tr class="pg-g2" style="--c:${g.S.col}"><td colspan="9">👷 <b>${esc(c.c)}</b> <span>${resumen(c.filas)}</span>${ed && c.filas.some(r => r.ord) ? ` <button type="button" class="pg-ordia" data-pg-ordia="${c.filas[0].id}" title="Borra el orden puesto a mano de este contratista y las deja de más a menos días después de cosecha">↺ Ordenar por días de cosecha</button>` : ''}</td></tr>${c.filas.map(fila).join('')}`).join('')).join('');
   const contrsSemana = [...new Set(F.map(r => r.contr || 'Sin asignar'))].sort((a, b) => labPgOrdenContr(a) - labPgOrdenContr(b) || a.localeCompare(b));
   const Fs = labPgFiltrar(F, true), cuentaSec = k => Fs.filter(r => !k || labPgSecDe(k).labs.includes(r.lab)).length;
   const hacsSemana = [...new Set(F.map(r => labPgHacZona(r).hac).filter(Boolean))].sort();
@@ -1349,7 +1350,7 @@ function labProgramacion(){
       ${filtros}
       ${F.length ? (Fv.length ? `<div class="pg-tw"><table class="pg-t"><thead><tr><th>#</th><th>Suerte</th><th>Labor</th><th>Día</th><th>Contratista</th><th>Implemento / producto</th><th>Área (ha)</th><th>Observación</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : '<div class="li-vacio">Nada con ese filtro.</div>')
         : `<div class="li-vacio">No hay suertes en esta semana.${ed ? ' En la tabla, toca <b>📤 Enviar</b> en cada suerte que vaya a trabajarse (con una labor elegida arriba se envía esa labor).' : ''}</div>`}
-      ${ed ? '<p class="meta lf-ayuda">Para ordenar la ruta, arrastra <b>⠿</b> hacia arriba o hacia abajo dentro del mismo contratista. El día queda como fecha programada de la labor; contratista, implemento y producto se copian a la ficha 📝; «Pendiente» → «Realizada» la deja hecha en la ficha. Recuerda 🚀 Publicar.</p>' : ''}
+      ${ed ? '<p class="meta lf-ayuda">Para ordenar la ruta, arrastra <b>⠿</b> hacia arriba o hacia abajo dentro del mismo contratista; si no la mueves, van primero las que tienen más días después de cosecha. El día queda como fecha programada de la labor; contratista, implemento y producto se copian a la ficha 📝; «Pendiente» → «Realizada» la deja hecha en la ficha. Recuerda 🚀 Publicar.</p>' : ''}
     </div></div><datalist id="lf-dl-contr">${labSugerencias('contr').filter(c => !LAB_CONTR.includes(c)).map(v => `<option value="${esc(v)}">`).join('')}</datalist><datalist id="lf-dl-prod">${labSugerencias('prod').map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>`;
   const c1 = el.querySelector('.ms-cuerpo'), t1 = el.querySelector('.pg-tw'); if (c1 && y0) c1.scrollTop = y0; if (t1 && x0) t1.scrollLeft = x0;
 }
