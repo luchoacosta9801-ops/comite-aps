@@ -1910,3 +1910,12 @@ button.disp-x{color:#b91c1c}
 .lab-ft .ft-si.on,.lab-ft1.ft-si{background:#cffafe;color:#0e7490}
 .lab-ft .ft-no.on,.lab-ft1.ft-no{background:#e2e8f0;color:#334155}
 #lab-tabla .lab-con-ft td,#lab-tabla .lab-con-ft th{padding-left:6px;padding-right:6px}
+/* Programación semanal: selección de varias suertes (29 dic 2026) */
+.pg-t input.pg-ck,.pg-ck{width:17px;height:17px;min-width:17px;max-width:17px;padding:0;margin:0 4px 0 0;vertical-align:middle;accent-color:#2563eb;cursor:pointer}
+.pg-t tr.pg-sel>td{background:#dbeafe}
+.pg-selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 16px;background:#1e3a8a;color:#fff;font-size:13px}
+.pg-selbar span{opacity:.85;margin-right:4px}
+.pg-selbar select,.pg-selbar input,.pg-selbar button{font:inherit;font-size:12.5px;border:0;border-radius:9px;padding:7px 10px;background:#fff;color:#1e3a8a;font-weight:700}
+.pg-selbar input{min-width:190px}.pg-selbar button{cursor:pointer}
+.pg-selbar button.x{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);margin-left:auto}
+@media (max-width:760px){.pg-selbar{padding:8px 10px;gap:6px}.pg-selbar select,.pg-selbar input{flex:1 1 42%;min-width:0}.pg-t input.pg-ck{width:22px;height:22px;max-width:22px}}

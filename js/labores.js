@@ -1305,7 +1305,7 @@ function labProgramacion(){
     const queCampo = r.lab === 'fert' ? `<input type="text" ${dis} data-pg="${r.id}|prod" value="${esc(r.prod || '')}" placeholder="Producto o mezcla" list="lf-dl-prod">`
       : `<select ${dis} data-pg="${r.id}|impl"${r.impl ? '' : ' title="Implemento estándar de la labor · puedes cambiarlo"'}>${LAB_IMPL.map(x => opt(x, x, labPgImpl(r, o))).join('')}${r.impl && !LAB_IMPL.includes(r.impl) ? opt(r.impl, r.impl, r.impl) : ''}</select>`;
     return `<tr class="${r.ok ? 'pg-ok' : ''}" style="--c:${Lb.col}" data-pg-fila="${r.id}">
-      <td class="pg-n">${ed ? `<button type="button" class="pg-mv" data-pg-mv="${r.id}" title="Arrástrala hacia arriba o hacia abajo para ordenar la ruta (o usa las flechas ↑ ↓ del teclado)" aria-label="Mover ${esc(r.s)} en la ruta">⠿</button>` : ''}<span>${i + 1}</span></td>
+      <td class="pg-n">${ed ? `<input type="checkbox" class="pg-ck" data-pg-ck="${r.id}" title="Seleccionar para cambiar varias a la vez (también Ctrl+clic o Shift+clic en la fila)" aria-label="Seleccionar ${esc(r.s)}"><button type="button" class="pg-mv" data-pg-mv="${r.id}" title="Arrástrala hacia arriba o hacia abajo para ordenar la ruta (o usa las flechas ↑ ↓ del teclado)" aria-label="Mover ${esc(r.s)} en la ruta">⠿</button>` : ''}<span>${i + 1}</span></td>
       <td class="pg-s"><b>${esc(r.s)}</b><small>${esc(msHacN(o ? o.x.hac : r.hac) || '')}${(o ? o.x.zona : r.z) != null ? ` · Z${esc(o ? o.x.zona : r.z)}` : ''}${area ? ` · ${msN(area, 2)} ha` : ''}${o ? ` · ${o.dd} d` : ''}</small>${r.lab === 'fert' ? rotBadge(o) : ''}</td>
       <td data-l="Labor"><select ${dis} data-pg="${r.id}|lab" class="pg-lab">${LAB_LABORES.map(L => opt(L.k, `${L.ico} ${L.n}`, r.lab)).join('')}</select></td>
       <td data-l="Día"><select ${dis} data-pg="${r.id}|dia">${opt('', '— Día —', r.dia || '')}${DIAS.map((d, j) => { const f = labMas(w, j); return opt(f, `${d} ${+f.slice(8)}`, r.dia); }).join('')}</select></td>
@@ -1320,7 +1320,7 @@ function labProgramacion(){
   const Fv = labPgFiltrar(F), G = labPgGrupos(Fv), suma = R => sum(R, r => +r.ha || 0), sumOk = R => sum(R.filter(r => r.ok), r => +r.ha || 0);
   const resumen = R => `${R.length} suerte${R.length === 1 ? '' : 's'} · <b>${msN(suma(R), 1)} ha</b>${sumOk(R) ? ` · <em>${msN(sumOk(R), 1)} ha realizadas</em>` : ''}`;
   const filas = G.map(g => `<tr class="pg-g1" style="--c:${g.S.col}"><td colspan="9">${g.S.ico} <b>${g.S.n}</b> <span>${resumen(g.R)}</span></td></tr>`
-    + g.contrs.map(c => `<tr class="pg-g2" style="--c:${g.S.col}"><td colspan="9">👷 <b>${esc(c.c)}</b> <span>${resumen(c.filas)}</span>${ed && c.filas.some(r => r.ord) ? ` <button type="button" class="pg-ordia" data-pg-ordia="${c.filas[0].id}" title="Borra el orden puesto a mano de este contratista y las deja de más a menos días después de cosecha">↺ Ordenar por días de cosecha</button>` : ''}</td></tr>${c.filas.map(fila).join('')}`).join('')).join('');
+    + g.contrs.map(c => `<tr class="pg-g2" style="--c:${g.S.col}"><td colspan="9">${ed ? '<input type="checkbox" class="pg-ck" data-pg-ckg title="Seleccionar todas las de este contratista" aria-label="Seleccionar todas las de este contratista"> ' : ''}👷 <b>${esc(c.c)}</b> <span>${resumen(c.filas)}</span>${ed && c.filas.some(r => r.ord) ? ` <button type="button" class="pg-ordia" data-pg-ordia="${c.filas[0].id}" title="Borra el orden puesto a mano de este contratista y las deja de más a menos días después de cosecha">↺ Ordenar por días de cosecha</button>` : ''}</td></tr>${c.filas.map(fila).join('')}`).join('')).join('');
   const contrsSemana = [...new Set(F.map(r => r.contr || 'Sin asignar'))].sort((a, b) => labPgOrdenContr(a) - labPgOrdenContr(b) || a.localeCompare(b));
   const Fs = labPgFiltrar(F, true), cuentaSec = k => Fs.filter(r => !k || labPgSecDe(k).labs.includes(r.lab)).length;
   const hacsSemana = [...new Set(F.map(r => labPgHacZona(r).hac).filter(Boolean))].sort();
@@ -1348,15 +1348,58 @@ function labProgramacion(){
       <div class="pg-barra"><span class="pg-sem"><button type="button" data-pg-sem="-7" title="Semana anterior">◀</button><b>Semana del ${labF(w)}</b><button type="button" data-pg-sem="7" title="Semana siguiente">▶</button>${w !== labLunes(labHoy()) ? '<button type="button" data-pg-sem="hoy">Esta semana</button>' : ''}</span>
         <span class="pg-acc"><button type="button" class="plegar-todo" data-pg-xl ${F.length ? '' : 'disabled'}>⬇️ Excel</button><button type="button" class="plegar-todo" data-pg-imp ${F.length ? '' : 'disabled'}>🖨 Imprimir</button></span></div>
       ${filtros}
-      ${F.length ? (Fv.length ? `<div class="pg-tw"><table class="pg-t"><thead><tr><th>#</th><th>Suerte</th><th>Labor</th><th>Día</th><th>Contratista</th><th>Implemento / producto</th><th>Área (ha)</th><th>Observación</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : '<div class="li-vacio">Nada con ese filtro.</div>')
+      ${F.length ? (Fv.length ? `<div class="pg-tw"><table class="pg-t"><thead><tr><th>${ed ? '<input type="checkbox" class="pg-ck" data-pg-ckg="*" title="Seleccionar todas las que se ven" aria-label="Seleccionar todas las que se ven"> ' : ''}#</th><th>Suerte</th><th>Labor</th><th>Día</th><th>Contratista</th><th>Implemento / producto</th><th>Área (ha)</th><th>Observación</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : '<div class="li-vacio">Nada con ese filtro.</div>')
         : `<div class="li-vacio">No hay suertes en esta semana.${ed ? ' En la tabla, toca <b>📤 Enviar</b> en cada suerte que vaya a trabajarse (con una labor elegida arriba se envía esa labor).' : ''}</div>`}
-      ${ed ? '<p class="meta lf-ayuda">Para ordenar la ruta, arrastra <b>⠿</b> hacia arriba o hacia abajo dentro del mismo contratista; si no la mueves, van primero las que tienen más días después de cosecha. El día queda como fecha programada de la labor; contratista, implemento y producto se copian a la ficha 📝; «Pendiente» → «Realizada» la deja hecha en la ficha. Recuerda 🚀 Publicar.</p>' : ''}
-    </div></div><datalist id="lf-dl-contr">${labSugerencias('contr').filter(c => !LAB_CONTR.includes(c)).map(v => `<option value="${esc(v)}">`).join('')}</datalist><datalist id="lf-dl-prod">${labSugerencias('prod').map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>`;
+      ${ed ? '<p class="meta lf-ayuda">Para cambiar varias a la vez, márcalas con la casilla (o <b>Ctrl+clic</b> / <b>Shift+clic</b>) y usa la barra de abajo. Para ordenar la ruta, arrastra <b>⠿</b> hacia arriba o hacia abajo dentro del mismo contratista; si no la mueves, van primero las que tienen más días después de cosecha. El día queda como fecha programada de la labor; contratista, implemento y producto se copian a la ficha 📝; «Pendiente» → «Realizada» la deja hecha en la ficha. Recuerda 🚀 Publicar.</p>' : ''}
+    </div><div id="pg-selb"></div></div><datalist id="lf-dl-contr">${labSugerencias('contr').filter(c => !LAB_CONTR.includes(c)).map(v => `<option value="${esc(v)}">`).join('')}</datalist><datalist id="lf-dl-prod">${labSugerencias('prod').map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>`;
   const c1 = el.querySelector('.ms-cuerpo'), t1 = el.querySelector('.pg-tw'); if (c1 && y0) c1.scrollTop = y0; if (t1 && x0) t1.scrollLeft = x0;
+  const ven = new Set(Fv.map(r => r.id)); [...labPgSel].forEach(i => { if (!ven.has(i)) labPgSel.delete(i); }); labPgSelPinta();
 }
-function labPgCerrar(){ const e = document.getElementById('lab-pg'); if (e) e.innerHTML = ''; labE.pgOtro = {}; if (labE.sucio) { labE.sucio = false; renderVista(); } }
+// ── Selección de varias suertes en la programación (29 dic 2026): casilla, Ctrl+clic o Shift+clic, como en la tabla principal ──
+// Abajo sale una barra para poner lo mismo en todas; cambiar contratista, día, implemento, producto o el estado en una
+// seleccionada también se aplica a todas. Solo cuentan las que se ven con los filtros puestos (labProgramacion saca las demás).
+const labPgSel = new Set(); let labPgSelUlt = null;
+const labPgFilasTr = () => [...document.querySelectorAll('#lab-pg tr[data-pg-fila]')];
+function labPgSelTocar(id, rango){
+  const ids = labPgFilasTr().map(t => t.dataset.pgFila), a = ids.indexOf(labPgSelUlt), b = ids.indexOf(id);
+  if (rango && a >= 0) ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(i => labPgSel.add(i)); else if (labPgSel.has(id)) labPgSel.delete(id); else labPgSel.add(id);
+  labPgSelUlt = id; labPgSelPinta();
+}
+function labPgSelPinta(){
+  const F = labPgFilasTr(), todas = L => L.length > 0 && L.every(t => labPgSel.has(t.dataset.pgFila));
+  F.forEach(t => { const si = labPgSel.has(t.dataset.pgFila), c = t.querySelector('[data-pg-ck]'); t.classList.toggle('pg-sel', si); if (c) c.checked = si; });
+  document.querySelectorAll('#lab-pg [data-pg-ckg]').forEach(c => { const G = labPgGrupoTr(c); c.checked = todas(G); c.indeterminate = !c.checked && G.some(t => labPgSel.has(t.dataset.pgFila)); });
+  const b = document.getElementById('pg-selb'); if (!b) return;
+  const w = labPgSemana(), S = (labProg()[w] || []).filter(r => labPgSel.has(r.id)); if (!MODO_EDICION || !S.length) { b.innerHTML = ''; return; }
+  const op = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`, contrs = [...new Set([...LAB_CONTR, ...labSugerencias('contr'), ...(labProg()[w] || []).map(r => r.contr).filter(Boolean)])], nR = S.filter(r => r.lab !== 'fert').length, nF = S.length - nR;
+  b.innerHTML = `<div class="pg-selbar"><b>✓ ${S.length} seleccionada${S.length === 1 ? '' : 's'}</b><span>${msN(sum(S, r => +r.ha || 0), 2)} ha</span>
+    <select data-pg-todas="contr" title="Contratista para todas las seleccionadas">${op('', '👷 Contratista…')}${contrs.map(c => op(c, c)).join('')}${op('__otro', 'Otro…')}${op('__no', 'Quitar contratista')}</select>
+    <select data-pg-todas="dia" title="Día para todas las seleccionadas">${op('', '📅 Día…')}${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d, j) => { const f = labMas(w, j); return op(f, `${d} ${+f.slice(8)}`); }).join('')}${op('__no', 'Sin día')}</select>
+    ${nR ? `<select data-pg-todas="impl" title="Implemento para las de roturación seleccionadas">${op('', `🚜 Implemento…${nF ? ` (${nR})` : ''}`)}${LAB_IMPL.map(c => op(c, c)).join('')}</select>` : ''}
+    ${nF ? `<input type="text" data-pg-todas="prod" list="lf-dl-prod" placeholder="🌱 Producto o mezcla…${nR ? ` (${nF})` : ''}" title="Producto para las de fertilización seleccionadas: escríbelo y pulsa Enter">` : ''}
+    <button type="button" data-pg-okt="1" title="Marca realizadas todas las seleccionadas">✓ Realizada</button><button type="button" data-pg-okt="0" title="Deja pendientes todas las seleccionadas">Pendiente</button>
+    <button type="button" class="x" data-pg-selx title="Quitar la selección (Esc)">✕</button></div>`;
+}
+// Filas de un grupo (contratista) según su casilla de encabezado; la del encabezado de la tabla son todas
+function labPgGrupoTr(c){ if (c.dataset.pgCkg === '*') return labPgFilasTr(); const G = []; for (let v = c.closest('tr').nextElementSibling; v && v.dataset.pgFila; v = v.nextElementSibling) G.push(v); return G; }
+function labPgVarias(campo, valor){
+  if (!MODO_EDICION) return;
+  const S = (labProg()[labPgSemana()] || []).filter(r => labPgSel.has(r.id) && (campo === 'impl' ? r.lab !== 'fert' : campo === 'prod' ? r.lab === 'fert' : true)); if (!S.length) return;
+  S.forEach(r => { if (labE.pgOtro) labE.pgOtro[r.id] = false; labPgPoner(r.id, campo, valor, false, true); });
+  save(); renderEstadoEdicion(); labE.sucio = true; labProgramacion();
+  const que = {contr:'Contratista', dia:'Día', impl:'Implemento', prod:'Producto'}[campo];
+  toast(`✓ ${que}: ${valor === '' ? 'quitado' : campo === 'dia' ? labF(valor) : valor} en ${S.length} suerte${S.length === 1 ? '' : 's'} · recuerda 🚀 Publicar`);
+}
+function labPgOkVarias(si){
+  const S = (labProg()[labPgSemana()] || []).filter(r => labPgSel.has(r.id) && !!r.ok !== si); if (!MODO_EDICION) return;
+  if (!S.length) { toast(`ℹ️ Las seleccionadas ya están ${si ? 'realizadas' : 'pendientes'}`); return; }
+  if (S.length > 1 && !confirm(si ? `¿Marcar ${S.length} suertes como realizadas?` : `¿Dejar pendientes ${S.length} suertes? Se borra su fecha de realizada en la ficha.`)) return;
+  S.forEach(r => { if (si) r.ok = true; else delete r.ok; labPgEjecutar(r, si); });
+  save(); renderEstadoEdicion(); labE.sucio = true; labProgramacion(); toast(`✓ ${S.length} suerte${S.length === 1 ? '' : 's'} ${si ? 'realizada' : 'pendiente'}${S.length === 1 ? '' : 's'} · recuerda 🚀 Publicar`);
+}
+function labPgCerrar(){ labPgSel.clear(); labPgSelUlt = null; const e = document.getElementById('lab-pg'); if (e) e.innerHTML = ''; labE.pgOtro = {}; if (labE.sucio) { labE.sucio = false; renderVista(); } }
 // Cambia un dato de una fila y lo pasa a la ficha (sin redibujar toda la página; se redibuja al cerrar)
-function labPgPoner(id, campo, valor, redibujar){
+function labPgPoner(id, campo, valor, redibujar, lote){   // lote = varias a la vez: guarda y redibuja labPgVarias
   if (!MODO_EDICION) return;
   const w = labPgSemana(), L = (DB.labores.prog || {})[w] || [], r = L.find(x => x.id === id); if (!r) return;
   const viejo = Object.assign({}, r);
@@ -1373,6 +1416,7 @@ function labPgPoner(id, campo, valor, redibujar){
   if (campo === 'contr' || campo === 'impl' || campo === 'prod') labSet(key, k, campo, r[campo] || '');
   if (campo === 'ha' && r.pa) labSet(key, k, 'pha', r.ha === undefined ? '' : String(r.ha));
   if (r.ok && campo === 'ha') labPgEjecutar(r, true);
+  if (lote) return;
   save(); renderEstadoEdicion(); labE.sucio = true;
   if (redibujar) labProgramacion();
 }
@@ -1396,6 +1440,12 @@ function labPgEventos(e){
     if (t.closest('[data-pg-xl]')) { labPgExcel(); return; }
     if (t.closest('[data-pg-imp]')) { labPgImprimir(); return; }
     if (!MODO_EDICION) return;
+    // Selección de varias
+    if (t.closest('[data-pg-selx]')) { labPgSel.clear(); labPgSelPinta(); return; }
+    const okt = t.closest('[data-pg-okt]'); if (okt) { labPgOkVarias(okt.dataset.pgOkt === '1'); return; }
+    const cg = t.closest('[data-pg-ckg]'); if (cg) { const G = labPgGrupoTr(cg), si = !G.every(x => labPgSel.has(x.dataset.pgFila)); G.forEach(x => { if (si) labPgSel.add(x.dataset.pgFila); else labPgSel.delete(x.dataset.pgFila); }); setTimeout(labPgSelPinta, 0); return; }
+    const ck = t.closest('[data-pg-ck]'); if (ck) { labPgSelTocar(ck.dataset.pgCk, ev.shiftKey); setTimeout(labPgSelPinta, 0); return; }
+    const fs = (ev.ctrlKey || ev.metaKey || ev.shiftKey) && t.closest('tr[data-pg-fila]'); if (fs) { ev.preventDefault(); labPgSelTocar(fs.dataset.pgFila, ev.shiftKey); return; }
     const od = t.closest('[data-pg-ordia]');
     if (od) { const L = labProg()[labPgSemana()] || [], r = L.find(x => x.id === od.dataset.pgOrdia); if (!r) return;
       labPgHermanas(L, r).forEach(x => { delete x.ord; }); save(); renderEstadoEdicion(); labE.sucio = true; labProgramacion(); return; }
@@ -1411,6 +1461,7 @@ function labPgEventos(e){
       return; }
     const ok = t.closest('[data-pg-ok]');
     if (ok) { const L = labProg()[labPgSemana()] || [], r = L.find(x => x.id === ok.dataset.pgOk); if (!r) return;
+      if (labPgSel.size > 1 && labPgSel.has(r.id)) { labPgOkVarias(!r.ok); return; }
       r.ok = !r.ok; if (!r.ok) delete r.ok; labPgEjecutar(r, !!r.ok); save(); renderEstadoEdicion(); labE.sucio = true; labProgramacion(); return; }
     const x = t.closest('[data-pg-x]');
     if (x) { const w = labPgSemana(), L = DB.labores.prog[w] || [], r = L.find(y => y.id === x.dataset.pgX); if (!r || !confirm(`¿Quitar ${r.s} de la programación de esta semana?`)) return;
@@ -1419,21 +1470,25 @@ function labPgEventos(e){
       DB.labores.prog[w] = L.filter(y => y !== r); if (!DB.labores.prog[w].length) delete DB.labores.prog[w]; if (!Object.keys(DB.labores.prog).length) delete DB.labores.prog;
       save(); renderEstadoEdicion(); labE.sucio = true; labProgramacion(); } });
   e.addEventListener('change', ev => { const pf = ev.target.dataset.pgF; if (pf) { labE[pf] = ev.target.value; labProgramacion(); return; }
+    const tv = ev.target.dataset.pgTodas;
+    if (tv) { let v = ev.target.value.trim(); if (!v) return; if (v === '__no') v = ''; else if (v === '__otro') { v = (prompt('Nombre del contratista para las seleccionadas:') || '').trim(); if (!v) { ev.target.value = ''; return; } } labPgVarias(tv, v); return; }
     const d = ev.target.dataset.pg; if (!d) return; const [id, campo] = d.split('|'), v = ev.target.value.trim();
     if (campo === 'contr' && v === '__otro') { labE.pgOtro = labE.pgOtro || {}; labE.pgOtro[id] = true; labPgPoner(id, 'contr', '', true); return; }
     if (campo === 'contr') { (labE.pgOtro || {})[id] = false; }
+    if (labPgSel.size > 1 && labPgSel.has(id) && ['contr', 'contrTxt', 'dia', 'impl', 'prod'].includes(campo)) { labPgVarias(campo === 'contrTxt' ? 'contr' : campo, v); return; }
     labPgPoner(id, campo, v, campo === 'contr' || campo === 'dia'); });
   // Buscador: se redibuja al dejar de escribir y se devuelve el cursor al campo
   let espera = 0;
   e.addEventListener('input', ev => { if (ev.target.id !== 'pg-txt') return; labE.pgTxt = ev.target.value; clearTimeout(espera);
     espera = setTimeout(() => { const pos = ev.target.selectionStart; labProgramacion(); const i = document.getElementById('pg-txt'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } }, 300); });
-  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && e.innerHTML) labPgCerrar(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && e.innerHTML) { if (labPgSel.size) { labPgSel.clear(); labPgSelPinta(); } else labPgCerrar(); } });
+  e.addEventListener('mousedown', ev => { if (MODO_EDICION && (ev.ctrlKey || ev.metaKey || ev.shiftKey) && ev.target.closest('tr[data-pg-fila]')) ev.preventDefault(); });   // Ctrl / Shift + clic selecciona: no abre listas ni marca texto
   // ⠿ Ordenar la ruta: con el teclado (↑ ↓) o arrastrando (ratón y dedo; con ratón también desde el código de la suerte)
   const vecina = (tr, d) => { const v = d < 0 ? tr.previousElementSibling : tr.nextElementSibling; return v && v.dataset.pgFila ? v : null; };
   e.addEventListener('keydown', ev => { const b = ev.target.closest('[data-pg-mv]'), d = ev.key === 'ArrowUp' ? -1 : ev.key === 'ArrowDown' ? 1 : 0; if (!b || !d) return; ev.preventDefault();
     const v = vecina(b.closest('tr'), d); if (!v) return; const id = b.dataset.pgMv; labPgMover(id, v.dataset.pgFila, d > 0);
     const n = e.querySelector(`[data-pg-mv="${id}"]`); if (n) { n.focus({preventScroll:true}); n.scrollIntoView({block:'nearest'}); } });
-  e.addEventListener('pointerdown', ev => { if (!MODO_EDICION || ev.button || !ev.isPrimary) return;
+  e.addEventListener('pointerdown', ev => { if (!MODO_EDICION || ev.button || !ev.isPrimary || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
     if (!ev.target.closest('[data-pg-mv]') && !(ev.pointerType === 'mouse' && ev.target.closest('.pg-s'))) return;
     const tr = ev.target.closest('tr[data-pg-fila]'), caja = e.querySelector('.ms-cuerpo'); if (!tr || !caja) return;
     if (ev.pointerType === 'mouse') ev.preventDefault();

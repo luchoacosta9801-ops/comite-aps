@@ -189,3 +189,4 @@ eddidrica.shp, NOM1_DRENA); rios = reddidrica, canales = «canales de riego y dr
 - Programación semanal: implemento sin elegir = estándar de la labor (labPgImpl → labImplDef: 1ra Convencional, 2da Triple, única Subesca). No se guarda en la fila; al marcar Realizada pasa a la ficha si no tenía.
 - Excel de la programación semanal (labPgExcel): una hoja por contratista + sección y «Resumen» al final.
 - Fertirrío (29 dic 2026): reg[key].ferti = {s:'si'|'no', f}; labFerti (sin marcar = 'sd'), filtro labE.ferti dentro de labDespPasa; la columna sale con Fertilización elegida o con el filtro puesto. Solo informa.
+- Programación semanal · selección de varias (29 dic 2026): labPgSel (ids de fila), barra #pg-selb, labPgVarias / labPgOkVarias; labPgPoner(..., lote) no guarda ni redibuja. Solo filas visibles con los filtros.
