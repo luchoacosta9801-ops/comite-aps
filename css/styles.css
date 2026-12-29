@@ -1899,17 +1899,14 @@ button.disp-x{color:#b91c1c}
 .pg-ordia{font:inherit;font-size:11.5px;font-weight:700;margin-left:8px;padding:3px 10px;border:1px solid var(--bdr);border-radius:999px;background:#fff;color:var(--dim);cursor:pointer}
 @media (max-width:760px){.pg-t tr[data-pg-fila]:has(.pg-mv) .pg-n{display:flex;align-items:center;width:100%;font-weight:700}.pg-t .pg-mv{font-size:22px;padding:8px 12px 8px 4px}
   .pg-t tr.pg-antes{box-shadow:0 -4px 0 #1d4ed8}.pg-t tr.pg-desp{box-shadow:0 4px 0 #1d4ed8}.pg-t tr.pg-antes>td,.pg-t tr.pg-desp>td{box-shadow:none}}
-/* Fertirrío Sí / No en la tabla (29 dic 2026) */
-.lab-ftc{white-space:nowrap}
-.lab-ft{display:inline-flex;border:1px dashed var(--bdr2);border-radius:12px;overflow:hidden}
-.lab-ft:has(.on){border-style:solid}
-.lab-ft button{font:700 10.5px var(--sans);border:0;background:var(--card);color:var(--muted);padding:4px 10px;cursor:pointer}
-.lab-ft button+button{border-left:1px solid var(--bdr2)}
-.lab-ft button:hover{color:#0e7490;background:#ecfeff}
-.lab-ft1{display:inline-block;padding:4px 10px;border-radius:12px;font-size:10.5px;font-weight:700}
-.lab-ft .ft-si.on,.lab-ft1.ft-si{background:#cffafe;color:#0e7490}
-.lab-ft .ft-no.on,.lab-ft1.ft-no{background:#e2e8f0;color:#334155}
+/* Botón de fertirrío debajo del de despaje (29 dic 2026) */
+.lab-ft{display:table;margin-top:4px;padding:4px 10px;border-radius:12px;border:1px dashed var(--bdr2);background:var(--card);color:var(--muted);font:700 10.5px var(--sans)}
 #lab-tabla .lab-con-ft td,#lab-tabla .lab-con-ft th{padding-left:6px;padding-right:6px}
+.lab-th-ft{display:block;font-size:inherit}
+button.lab-ft{cursor:pointer}
+button.lab-ft:hover{border-color:#0891b2;color:#0e7490}
+.lab-ft.ft-si{border:1px solid #0891b2;background:#cffafe;color:#0e7490}
+.lab-ft.ft-no{border:1px solid #94a3b8;background:#e2e8f0;color:#334155}
 /* Programación semanal: selección de varias suertes (29 dic 2026) */
 .pg-t input.pg-ck,.pg-ck{width:17px;height:17px;min-width:17px;max-width:17px;padding:0;margin:0 4px 0 0;vertical-align:middle;accent-color:#2563eb;cursor:pointer}
 .pg-t tr.pg-sel>td{background:#dbeafe}
