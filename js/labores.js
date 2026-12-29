@@ -1454,16 +1454,25 @@ const labPgFiltroTxt = () => [labE.pgSec ? labPgSecDe(labE.pgSec).n : '', labE.p
   labE.pgDia ? (labE.pgDia === 'sin' ? 'Sin día' : labF(labE.pgDia)) : '', labE.pgOk ? (labE.pgOk === 'ok' ? 'Realizadas' : 'Pendientes') : '',
   labE.pgImpl && labE.pgSec !== 'fert' ? labE.pgImpl : '', labE.pgEdad ? (LAB_PG_EDADES.find(x => x[0] === labE.pgEdad) || [])[1] + ' después de cosecha' : '',
   labE.pgRot ? (labE.pgRot === 'si' ? 'Roturación completa' : 'Falta roturación') : '', labE.pgTxt ? `«${labE.pgTxt}»` : ''].filter(Boolean).join(' · ');
+// Una hoja por contratista y labor (Riocas Roturación, Riocas Fertilización, Agromorales Roturación…) y al final el Resumen
 function labPgExcel(){
-  cargarXLSX().then(XLSX => { const w = labPgSemana(), G = labPgFilas(), ha = R => +sum(R, x => +(x.r || x).ha || 0).toFixed(2);
-    const filas = [['Programación semanal · Control labores campo'], [`Semana del ${labF(w)} al ${labF(labMas(w, 6))}${labPgFiltroTxt() ? ' · ' + labPgFiltroTxt() : ''}`], []];
-    const cab = ['Día', 'Suerte', 'Hacienda', 'Zona', 'Labor', 'Contratista', 'Implemento / producto', 'Área (ha)', 'Total / parcial', 'Estado', 'Observación', 'Orden'];
-    G.forEach(g => { filas.push([`${g.S.n.toUpperCase()} · ${g.R.length} suertes · ${ha(g.R)} ha`], cab);
-      g.contrs.forEach(c => { filas.push([`Contratista: ${c.c}`]);
-        c.filas.forEach((f, i) => filas.push([f.dia, f.r.s, f.hac, f.zona ?? '', f.Lb.n || f.r.lab, f.r.contr || '', f.r.lab === 'fert' ? (f.r.prod || '') : labPgImpl(f.r, f.o), +(+f.r.ha || 0).toFixed(2), f.r.pa ? 'Parcial' : 'Total', f.r.ok ? 'Realizada' : 'Pendiente', f.r.obs || '', i + 1]));
-        filas.push(['', '', '', '', `Subtotal ${c.c}`, '', '', ha(c.filas)]); });
-      filas.push(['', '', '', '', `Total ${g.S.n}`, '', '', ha(g.R)], []); });
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, hoja(XLSX, filas, [12, 14, 16, 6, 22, 22, 22, 10, 14, 12, 34, 7]), 'Semana');
+  cargarXLSX().then(XLSX => { const w = labPgSemana(), G = labPgFilas(), ha = R => +sum(R, x => +x.r.ha || 0).toFixed(2), wb = XLSX.utils.book_new(), usados = new Set();
+    const sem = `Semana del ${labF(w)} al ${labF(labMas(w, 6))}${labPgFiltroTxt() ? ' · ' + labPgFiltroTxt() : ''}`;
+    const nombre = (c, l) => { const lim = s => s.replace(/[:\\/?*\[\]']/g, ' ').replace(/\s+/g, ' ').trim(); let n = '', i = 1;   // Excel: máximo 31 letras y sin repetir
+      do { const f = ' ' + lim(l) + (i > 1 ? ' ' + i : ''); n = lim(c).slice(0, 31 - f.length).trim() + f; n = n.trim(); i++; } while (usados.has(n.toLowerCase())); usados.add(n.toLowerCase()); return n; };
+    const H = G.flatMap(g => g.contrs.map(c => ({S:g.S, c:c.c, filas:c.filas}))).sort((a, b) => labPgOrdenContr(a.c) - labPgOrdenContr(b.c) || a.c.localeCompare(b.c));   // sort estable: roturación antes que fertilización
+    const res = [['Programación semanal · Resumen'], [sem], [], ['Contratista', 'Labor', 'Suertes', 'Área (ha)', 'Realizada (ha)', 'Pendiente (ha)']];
+    H.forEach(h => { const ok = ha(h.filas.filter(f => f.r.ok)), tot = ha(h.filas), fert = h.S.k === 'fert';
+      const filas = [[`Programación semanal · ${h.c} · ${h.S.n}`], [sem], [`${h.filas.length} suertes · ${msN(tot, 2)} ha`], [],
+        ['Orden', 'Día', 'Suerte', 'Hacienda', 'Zona', 'Labor', fert ? 'Producto o mezcla' : 'Implemento', 'Área (ha)', 'Total / parcial', 'Estado', 'Observación'],
+        ...h.filas.map((f, i) => [i + 1, f.dia, f.r.s, f.hac, +f.zona || (f.zona ?? ''), f.Lb.n || f.r.lab, fert ? (f.r.prod || '') : labPgImpl(f.r, f.o), +(+f.r.ha || 0).toFixed(2), f.r.pa ? 'Parcial' : 'Total', f.r.ok ? 'Realizada' : 'Pendiente', f.r.obs || '']),
+        ['', '', '', '', '', '', 'Total', tot]];
+      XLSX.utils.book_append_sheet(wb, hoja(XLSX, filas, [7, 12, 12, 16, 6, 16, 22, 10, 14, 12, 34]), nombre(h.c, h.S.n));
+      res.push([h.c, h.S.n, h.filas.length, tot, ok, +(tot - ok).toFixed(2)]); });
+    if (!H.length) { toast('ℹ️ No hay suertes con ese filtro para descargar'); return; }
+    const T = G.flatMap(g => g.contrs.flatMap(c => c.filas)), okT = ha(T.filter(f => f.r.ok));
+    res.push(['Total', '', T.length, ha(T), okT, +(ha(T) - okT).toFixed(2)]);
+    XLSX.utils.book_append_sheet(wb, hoja(XLSX, res, [24, 18, 9, 11, 14, 14]), nombre('Resumen', ''));
     XLSX.writeFile(wb, `programacion-labores-${w}.xlsx`); });
 }
 function labPgImprimir(){

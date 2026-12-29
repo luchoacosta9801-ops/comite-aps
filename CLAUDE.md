@@ -187,3 +187,4 @@ eddidrica.shp, NOM1_DRENA); rios = reddidrica, canales = «canales de riego y dr
 - «🚜 Listas para roturar» (28 dic 2026, pedido por Luis): exige también despajada (labDespLista: marcada en 🍂, o con la 1ra ya hecha); el botón cuenta aparte las «🍂 sin despajar» (labFaltaDesp).
 - Programación semanal (28 dic 2026): orden de ruta a mano = `ord` en cada fila de DB.labores.prog (1..n por sección + contratista; labPgCmp, labPgMover, arrastre con pointer events en labPgEventos). Sin `ord` va por día y al final. Cambiar de contratista o de sección borra `ord`. labE.pgSec también admite 'rotur' y 'rotur2' (LAB_PG_FIL).
 - Programación semanal: implemento sin elegir = estándar de la labor (labPgImpl → labImplDef: 1ra Convencional, 2da Triple, única Subesca). No se guarda en la fila; al marcar Realizada pasa a la ficha si no tenía.
+- Excel de la programación semanal (labPgExcel): una hoja por contratista + sección y «Resumen» al final.
