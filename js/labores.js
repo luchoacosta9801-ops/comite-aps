@@ -545,6 +545,7 @@ Cerradas (no suman en proceso): ${T.filter(o => o.cierre).length} suertes · ${m
         <button type="button" class="lab-ind-btn lab-rp-btn" data-lab-rp title="Todo lo realizado y lo pendiente por labor, con fechas y si fue oportuna o tardía (con Excel)">📋 Realizado y pendiente</button>
         <button type="button" class="lab-ind-btn lab-ab-btn" data-lab-ab title="Para cuántas hectáreas y días alcanzan los bultos de abono disponibles, repartidos por zona según el área pendiente de fertilizar">🌱 Abono</button>
         <button type="button" class="lab-ind-btn lab-ev-btn" data-lab-ev title="Calibración de los equipos de fertilización granulada: desviación por surco y kg/ha descargados">🧪 Evaluaciones</button>
+        <button type="button" class="lab-ind-btn lab-pr-btn" data-lab-pres title="Presentación de cómo van las labores (con los filtros de zona, hacienda y búsqueda): se abre aquí y se descarga en PowerPoint para editarla">📽️ Presentación</button>
         <button type="button" class="lab-pg-btn" data-lab-pg title="Suertes enviadas a la programación de la semana: labor, contratista, área y día">📅 Programación semanal <b>${(labProg()[semPg] || []).length}</b></button></div>
       ${ed ? `<details class="lab-prog"><summary>⚡ En bloque <span class="meta">· programar o marcar las suertes de la tabla</span></summary>
         <div>Fecha <input type="date" id="lab-pf" value="${esc(labE.progFecha || hoy)}"> <span class="meta">Programar:</span>
