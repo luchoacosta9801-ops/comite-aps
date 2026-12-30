@@ -1696,6 +1696,30 @@ details.lab-prog{border-top:1px solid var(--bdr);padding:8px 12px}
 /* 🌱 Abono: calculadora de bultos para la fertilización pendiente */
 .lab-ab-btn{background:linear-gradient(135deg,#15803d,#65a30d)!important}
 .ab-modal{max-width:880px}
+/* 🧪 Evaluaciones de calibración (30 dic 2026) */
+.lab-ev-btn{background:linear-gradient(135deg,#0f766e,#0891b2)!important}
+.ev-modal{max-width:1180px}
+.ev-bar .mbtn[data-ev-nueva],.ev-bar .mbtn[data-ev-guardar]{background:#0f766e;border-color:#0f766e;color:#fff}
+.ev-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.ev-bar input[type=search],.ev-bar select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--bdr);border-radius:10px;background:#fff}
+.ev-bar input[type=search]{min-width:230px}
+.ev-fijo{position:sticky;top:-14px;z-index:3;background:#fff;padding:8px 0;margin-top:-8px}
+.ev-ch{display:inline-block;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#e2e8f0;color:#334155;white-space:nowrap}
+.ev-ch.si{background:#dcfce7;color:#166534}.ev-ch.no{background:#fee2e2;color:#991b1b}
+.ev-ok{color:#15803d}.ev-mal{color:#b91c1c}
+.ev-acc{white-space:nowrap}.ev-acc .mbtn{padding:4px 9px;margin-left:4px}
+.ev-form{border:0;padding:0;margin:0;min-width:0}
+.ev-form h4{font-size:13px;margin:14px 0 8px;padding-bottom:4px;border-bottom:2px solid #0f766e;color:#0f766e}
+.ev-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px;align-items:end;margin-bottom:10px}
+.ev-g label,.ev-sn,.ev-obs{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--dim)}
+.ev-sn .lab-seg{align-self:flex-start}
+.ev-g input,.ev-obs textarea{font:inherit;font-size:14px;font-weight:500;color:var(--text);padding:7px 10px;border:1px solid var(--bdr);border-radius:10px;width:100%;box-sizing:border-box}
+.ev-m input{font:inherit;font-size:13.5px;text-align:right;width:68px;padding:6px 8px;border:1px solid var(--bdr);border-radius:8px}
+.ev-m tfoot td{font-weight:800;background:#f8fafc}
+.ev-x{border:0;background:none;color:#b91c1c;font-size:14px;cursor:pointer}
+.ev-nota{font-size:12px;color:var(--dim);margin:0}.ev-nota.mal{color:#b91c1c;font-weight:700}
+#ev-res{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+@media (max-width:760px){#ev-res{grid-template-columns:1fr}.ev-g{grid-template-columns:repeat(2,minmax(0,1fr))}.ev-bar input[type=search]{width:100%}}
 .ab-in{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end;margin-bottom:14px}
 .ab-in label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--dim)}
 .ab-in label span{display:flex;align-items:center;gap:6px;font-weight:600}

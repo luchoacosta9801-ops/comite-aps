@@ -544,6 +544,7 @@ Cerradas (no suman en proceso): ${T.filter(o => o.cierre).length} suertes · ${m
         <button type="button" class="lab-ind-btn lab-rm-btn" data-lab-rm title="Qué suertes deben quedar fertilizadas este mes (más de ${LAB_RUTA_DIAS} días después de cosecha) y cuáles van para el siguiente (0 a ${LAB_RUTA_DIAS})">🗓️ Ruta por mes</button>
         <button type="button" class="lab-ind-btn lab-rp-btn" data-lab-rp title="Todo lo realizado y lo pendiente por labor, con fechas y si fue oportuna o tardía (con Excel)">📋 Realizado y pendiente</button>
         <button type="button" class="lab-ind-btn lab-ab-btn" data-lab-ab title="Para cuántas hectáreas y días alcanzan los bultos de abono disponibles, repartidos por zona según el área pendiente de fertilizar">🌱 Abono</button>
+        <button type="button" class="lab-ind-btn lab-ev-btn" data-lab-ev title="Calibración de los equipos de fertilización granulada: desviación por surco y kg/ha descargados">🧪 Evaluaciones</button>
         <button type="button" class="lab-pg-btn" data-lab-pg title="Suertes enviadas a la programación de la semana: labor, contratista, área y día">📅 Programación semanal <b>${(labProg()[semPg] || []).length}</b></button></div>
       ${ed ? `<details class="lab-prog"><summary>⚡ En bloque <span class="meta">· programar o marcar las suertes de la tabla</span></summary>
         <div>Fecha <input type="date" id="lab-pf" value="${esc(labE.progFecha || hoy)}"> <span class="meta">Programar:</span>
@@ -952,6 +953,7 @@ q('labores').addEventListener('click', e => {
   if (t.closest('[data-lab-rp]')) { labRealizado(); return; }
   if (t.closest('[data-lab-rm]')) { labRutaMes(); return; }
   if (t.closest('[data-lab-ab]')) { labAbono(); return; }
+  if (t.closest('[data-lab-ev]')) { labEvaluaciones(); return; }
   if (t.closest('[data-lab-pg]')) { labProgramacion(); return; }
   const env = t.closest('[data-lab-env]'); if (env) { const Ls = labSelLb(), k0 = env.dataset.labEnv;
     (labSel.size > 1 && labSel.has(k0) ? [...labSel] : [k0]).forEach(k => labEnviar(k, Ls ? Ls.k : null)); return; }
