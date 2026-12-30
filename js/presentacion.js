@@ -17,7 +17,7 @@ const prS = (n, u = 'suerte') => `${msN(n)} ${u}${n === 1 ? '' : 's'}`;
 const prHoja = (tit, sub, els) => ({els:[prTxt(.6, .35, 11.2, .85, tit, {fs:26, b:1}), prTxt(.6, 1.2, 11.2, .4, sub || '', {fs:14, c:PR_C.gris}), {t:'logo', x:12.02, y:.38, w:.72, h:.59}, ...els]});
 const prPortada = (tit, sub, linea, filtro) => ({portada:1, els:[prCaja(0, 0, 13.333, 7.5, PR_C.oscuro), prCaja(.8, .8, 1.7, 1.45, 'FFFFFF', {r:.08}), {t:'logo', x:.98, y:.96, w:1.34, h:1.1},
   prTxt(.8, 2.75, 11.6, 1, tit, {fs:44, b:1, c:'FFFFFF'}), prTxt(.8, 3.75, 11.6, .6, sub, {fs:22, c:'CFE8DD'}), prTxt(.8, 4.9, 11.6, .4, linea, {fs:16, c:'FFFFFF'}), prTxt(.8, 5.3, 11.6, .4, filtro, {fs:14, c:'CFE8DD'}),
-  prTxt(.8, 6.6, 11.6, .4, 'Luis Acosta · Especialista de Ingeniería Agrícola y Operaciones Campo', {fs:14, c:'CFE8DD'})]});
+  prTxt(.8, 6.6, 11.6, .4, 'Luis Acosta · Coordinador de Ingeniería', {fs:14, c:'CFE8DD'})]});
 // Recuadros de cifras en una fila: [{n, v, s, c}]
 const prCifras = (L, y = 1.85, alto = 1.55) => { const g = .2, w = (12.13 - g * (L.length - 1)) / L.length;
   return L.flatMap((k, i) => { const x = .6 + i * (w + g); return [prCaja(x, y, w, alto, PR_C.suave, {r:.06}), prTxt(x + .2, y + .14, w - .4, .3, k.n, {fs:13, c:PR_C.gris, b:1}), prTxt(x + .2, y + .46, w - .4, .6, k.v, {fs:30, b:1, c:k.c || PR_C.tinta}), prTxt(x + .2, y + 1.08, w - .4, .34, k.s || '', {fs:12, c:PR_C.gris})]; }); };
@@ -33,10 +33,11 @@ function prListado(tit, sub, cols, filas, por = 13){
 function prAps(){
   const D = filtered(); if (!D.length) throw new Error('ningún lote cumple los filtros');
   const S = D.filter(l => l.e === 'SEMBRADA'), P = D.filter(l => l.e !== 'SEMBRADA'), ha = L => sum(L, l => l.a), tot = ha(D), se = ha(S), pe = tot - se, PA = pptoAlMes();
-  const pct = (a, b) => b ? `${msN(a / b * 100, 1)} %` : '—', hoy = prFecha(DB.meta.fechaFija || hoyTexto()), corte = `Datos del comité: ${prFecha(DB.meta.fecha)} · ${DB.meta.semana}`;
+  const pct = (a, b) => b ? `${msN(a / b * 100, 1)} %` : '—', hoy = prFecha(DB.meta.fechaFija || hoyTexto());
   const nomH = h => HAC_LABEL[h] || msHacN(h), nomL = l => ({DESCEPADA:'Descepada', TOPOGRAFIA:'Topografía', NIVELACION:'Nivelación', SUBSUELO:'Subsuelo', RASTRA:'Rastroarada', RASTROARADA:'Rastroarada', PULIDA:'Pulida', SURCADA:'Surcada'})[l] || msHacN(l), cont = c => c && c !== '?' ? c : 'Sin definir';
-  const R = [prPortada('Comité APS', 'Avance de labores, renovación y siembra', `${hoy} · ${corte}`, textoFiltros())];
-  const dP = P.length ? Math.round(sum(P, dl) / P.length) : null, sinF = F.zona === 'all' && F.hac === 'all' && F.cult === 'all' && F.est === 'all' && F.ppto === 'all' && F.dias === 'all';
+  const sinF = Object.values(F).every(v => v === 'all');
+  const R = [prPortada('Comité APS', 'Avance de labores, renovación y siembra', hoy, sinF ? '' : textoFiltros())];
+  const dP = P.length ? Math.round(sum(P, dl) / P.length) : null;
   // Resumen
   const zona = z => { const L = D.filter(l => l.z === z), s = ha(L.filter(l => l.e === 'SEMBRADA')), a = ha(L); return [`Zona ${z}`, msN(L.length), msN(a, 1), msN(s, 1), msN(a - s, 1), pct(s, a)]; };
   R.push(prHoja(`Van sembradas ${prHa(se)}, el ${pct(se, tot)} del área APS`, `Quedan ${prHa(pe)} por sembrar en ${prS(P.length, 'lote')}`, [
@@ -62,12 +63,12 @@ function prAps(){
   }
   // Ruta de siembra y pendientes
   const U = DB.ruta.filter(r => !fueraDeFiltro(r.h, zonaDe(r.h)));
-  if (U.length) R.push(...prListado(`La ruta de siembra vigente suma ${prHa(sum(U, r => r.a))}`, `${prS(U.length)} · ${DB.meta.semana}`, [{n:'Orden', w:.6, al:'right'}, {n:'Suerte', w:1.1}, {n:'Hacienda', w:1.4}, {n:'Área (ha)', w:.9, al:'right'}, {n:'Días de lucro', w:1, al:'right'}, {n:'Variedad', w:1.3}, {n:'Semillero', w:1.3}, {n:'Contratista', w:1.3}],
+  if (U.length) R.push(...prListado(`La ruta de siembra vigente suma ${prHa(sum(U, r => r.a))}`, prS(U.length), [{n:'Orden', w:.6, al:'right'}, {n:'Suerte', w:1.1}, {n:'Hacienda', w:1.4}, {n:'Área (ha)', w:.9, al:'right'}, {n:'Días de lucro', w:1, al:'right'}, {n:'Variedad', w:1.3}, {n:'Semillero', w:1.3}, {n:'Contratista', w:1.3}],
     U.map((r, i) => [i + 1, r.s, nomH(r.h), msN(r.a, 2), msN(r.d), r.variedad, r.semillero, cont(r.cont)])));
   if (P.length) { const O = [...P].sort((a, b) => dl(b) - dl(a)), lab = new Map(DB.proceso.map(r => [r.sue, r.labor]));
     R.push(...prListado(`${prS(P.length, 'lote')} por sembrar: el más atrasado lleva ${msN(dl(O[0]))} días de lucro`, 'De mayor a menor días de lucro (desde el corte hasta hoy)', [{n:'Suerte', w:1.1}, {n:'Hacienda', w:1.5}, {n:'Zona', w:.6, al:'right'}, {n:'Área (ha)', w:1, al:'right'}, {n:'Cultivo', w:1}, {n:'Días de lucro', w:1.1, al:'right'}, {n:'Labor actual', w:1.5}, {n:'En presupuesto', w:1.2}],
       O.map(l => [l.s, nomH(l.h), l.z, msN(l.a, 2), msHacN(l.c), msN(dl(l)), lab.has(l.s) ? nomL(lab.get(l.s)) : '', pp(l) === 'SI' ? 'Sí' : 'No']))); }
-  return {nom:'Comité APS', arch:`presentacion-comite-aps-${labHoy()}`, pie:`Comité APS · ${corte}`, L:R};
+  return {nom:'Comité APS', arch:`presentacion-comite-aps-${labHoy()}`, pie:'Comité APS', L:R};
 }
 const prCorta = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 const prFrase = t => { const s = String(t || '').trim(); return s && s === s.toUpperCase() ? s[0] + s.slice(1).toLowerCase() : s; };
@@ -75,11 +76,11 @@ const prFrase = t => { const s = String(t || '').trim(); return s && s === s.toU
 // ── Control de labores (usa los filtros de zona, hacienda y búsqueda del panel) ──
 function prLabores(){
   const D = labIndDatos(); if (!D.A.length) throw new Error('ninguna suerte cumple los filtros');
-  const Ab = D.A.filter(o => !o.cierre), areaT = sum(Ab, o => +o.x.area || 0), hoy = labF(labHoy()), sinE = t => String(t).replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
+  const Ab = D.A.filter(o => !o.cierre), areaT = sum(Ab, o => +o.x.area || 0);
   const filtro = [labE.zona ? `Zona ${labE.zona}` : '', labE.hac ? msHacN(labE.hac) : '', labE.txt ? `«${labE.txt}»` : ''].filter(Boolean).join(' · ') || 'Todas las suertes del control', col = L => L.col.slice(1).toUpperCase();
   const V = D.por.map(d => { const E = D.A.map(o => [o, labEstado(o, d.Lb).e]), tot = d.hecha + d.pend + d.sin, z = v => sum(E.filter(([o, e]) => labPorHacer(e) && String(o.x.zona) === v), ([o]) => +labHa(o, d.Lb) || 0);
     return {...d, tot, pct:tot ? d.hecha / tot * 100 : 0, ven:E.filter(([, e]) => e === 'vencida' || e === 'atrasada').length, pro:E.filter(([, e]) => e === 'programada' || e === 'atrasada').length, z1:z('1'), z2:z('2')}; });
-  const R = [prPortada('Control de labores de campo', 'Roturación y fertilización de socas', prFecha(hoyTexto()), filtro)], min = [...V].sort((a, b) => a.pct - b.pct)[0], may = [...V].sort((a, b) => b.pend - a.pend)[0];
+  const R = [prPortada('Control de labores de campo', 'Roturación y fertilización de socas', prFecha(hoyTexto()), filtro === 'Todas las suertes del control' ? '' : filtro)], min = [...V].sort((a, b) => a.pct - b.pct)[0], may = [...V].sort((a, b) => b.pend - a.pend)[0];
   R.push(prHoja(`${may.Lb.n} tiene el mayor pendiente: ${prHa(may.pend, 0)}`, `${prS(Ab.length)} en proceso · ${prHa(areaT)}. Lo realizado incluye las suertes cerradas`, [
     ...prCifras(V.map(d => ({n:`${d.Lb.n} · avance`, v:`${msN(d.pct)} %`, s:`${prHa(d.hecha, 0)} realizadas · ${prHa(d.pend, 0)} pendientes`, c:col(d.Lb)}))),
     prTabla(.6, 3.95, 12.13, [{n:'Labor', w:2}, {n:'Realizada (ha)', w:1.3, al:'right'}, {n:'Pendiente (ha)', w:1.3, al:'right'}, {n:'Suertes pendientes', w:1.4, al:'right'}, {n:'Vencidas', w:1, al:'right'}, {n:'Programadas', w:1.1, al:'right'}, {n:'Pend. zona 1 (ha)', w:1.3, al:'right'}, {n:'Pend. zona 2 (ha)', w:1.3, al:'right'}],
@@ -107,7 +108,7 @@ function prLabores(){
   if (PG.length) { const m = new Map(); PG.forEach(r => { const c = r.contr || 'Sin asignar', s = r.lab === 'fert' ? 'Fertilización' : 'Roturación', k = c + '|' + s; if (!m.has(k)) m.set(k, {c, s, L:[]}); m.get(k).L.push(r); });
     const G = [...m.values()].sort((a, b) => labPgOrdenContr(a.c) - labPgOrdenContr(b.c) || a.c.localeCompare(b.c) || b.s.localeCompare(a.s)), fila = (c, s, L) => { const ok = L.filter(r => r.ok); return [c, s, msN(L.length), msN(hr(L), 1), msN(hr(ok), 1), msN(hr(L) - hr(ok), 1), `${msN(hr(L) ? hr(ok) / hr(L) * 100 : 0)} %`]; };
     R.push(...prProg(`La programación de la semana suma ${prHa(hr(PG))} y va en ${msN(hr(PG) ? hr(PG.filter(r => r.ok)) / hr(PG) * 100 : 0)} %`, `Semana del ${labF(w)} al ${labF(labMas(w, 6))} · ${msN(PG.length)} labores programadas`, G.map(g => fila(g.c, g.s, g.L)), fila('Total', '', PG))); }
-  return {nom:'Control de labores', arch:`presentacion-control-labores-${labHoy()}`, pie:`Control de labores de campo · ${hoy}`, L:R};
+  return {nom:'Control de labores', arch:`presentacion-control-labores-${labHoy()}`, pie:'Control de labores de campo', L:R};
 }
 function prProg(tit, sub, filas, tot){
   const cols = [{n:'Contratista', w:2.2}, {n:'Labor', w:1.5}, {n:'Labores', w:.9, al:'right'}, {n:'Programada (ha)', w:1.3, al:'right'}, {n:'Realizada (ha)', w:1.3, al:'right'}, {n:'Pendiente (ha)', w:1.3, al:'right'}, {n:'Avance', w:.9, al:'right'}];
