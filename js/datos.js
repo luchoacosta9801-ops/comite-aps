@@ -1,7 +1,7 @@
 // Datos publicados del Comité APS. Archivo generado por la app ("Publicar para todos");
 // cambiar meta.corte hace que los navegadores descarten lo guardado y tomen estos datos.
 const SEED = {
-  meta: {"fecha":"3 Nov 2026","semana":"Semana 45","corte":"2026-12-30T18:32:34.000Z","pptoTotal":620.24},
+  meta: {"fecha":"3 Nov 2026","semana":"Semana 45","corte":"2026-12-30T18:53:14.342Z","pptoTotal":620.24},
   lotes: [
     {"s":"3110-050","h":"NORMANDIA","z":2,"a":8.33,"c":"CAÑA","d":278,"e":"SEMBRADA","p":"SI","v":"CC 01-1940"},
     {"s":"3501-050","h":"RIOPAILA","z":1,"a":8.62,"c":"CAÑA","d":314,"e":"SEMBRADA","p":"SI","v":"CC 01-1940"},
@@ -58,11 +58,10 @@ const SEED = {
     {"s":"3110-200","h":"NORMANDIA","z":2,"a":17.24,"c":"ARROZ","d":202,"e":"PENDIENTE","p":"SI","v":"CC 01-1940"}
   ],
   ruta: [
-    {"h":"PERALONSO","s":"3111-200","a":12.44,"d":386,"variedad":null,"semillero":null,"bandereo":null,"cont":"ANDRUSV"},
     {"h":"PERALONSO","s":"3111-090","a":12.95,"d":206,"variedad":null,"semillero":null,"bandereo":null,"cont":"ANDRUSV"}
   ],
   proceso: [
-    {"hac":"PERALONSO","z":2,"sue":"3111-090","area":12.95,"dias":206,"cont":"RIOCAST","labor":"PULIDA","obs":"SIN INICIAR 1ER PASE","variedad":null},
+    {"hac":"PERALONSO","z":2,"sue":"3111-090","area":12.95,"dias":206,"cont":"RIOCAST","labor":"PULIDA","obs":"1ER PASE REALIZADO","variedad":null},
     {"hac":"PERALONSO","z":2,"sue":"3111-131","area":15.03,"dias":276,"cont":"RIOCAST","labor":"DESCEPADA","obs":"SIN INICIAR","variedad":null},
     {"hac":"PERALONSO","z":2,"sue":"3111-290","area":7.68,"dias":363,"cont":"—","labor":"NIVELACION","obs":"EN PROCESO SIEMBRA","variedad":null},
     {"hac":"LA LUISA","z":1,"sue":"3106-100","area":17.11,"dias":385,"cont":"—","labor":"DESCEPADA","obs":"2 PASE REALIZADO","variedad":null},
